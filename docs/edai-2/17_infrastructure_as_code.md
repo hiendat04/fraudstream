@@ -80,13 +80,18 @@ run changes nothing:
 ## One command per session
 
 [`infra/session.sh`](../../infra/session.sh) runs the stacks, then Ansible, then the GKE
-deploy ([`infra/session.sh:25`](../../infra/session.sh#L25)); `down` destroys the session
-stacks and then looks for anything left that still costs money
-([`infra/session.sh:53`](../../infra/session.sh#L53)).
+deploy ([`infra/session.sh:27`](../../infra/session.sh#L27)). `pause` stops the VM and takes
+the cluster to no nodes, keeping the disks, and `resume` brings both back
+([`infra/session.sh:50`](../../infra/session.sh#L50)). `down` destroys the session stacks, the
+volumes' disks GKE keeps and the network with its gateway IP
+([`infra/session.sh:72`](../../infra/session.sh#L72)). Both then look for anything left that still
+costs money ([`infra/session.sh:93`](../../infra/session.sh#L93)).
 
 ```bash
 ./infra/session.sh up          # Terraform, Ansible, the GKE deploy
-./infra/session.sh down        # destroy gke and platform-vm, then check for leftovers
+./infra/session.sh pause       # stop the VM, no nodes, keep the disks
+./infra/session.sh resume      # start them again, then the GKE install
+./infra/session.sh down        # destroy gke, platform-vm and network, then check for leftovers
 ```
 
 A payment scored on GKE gets the same score as on the laptop, to the last decimal:

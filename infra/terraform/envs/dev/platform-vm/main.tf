@@ -12,6 +12,7 @@ module "platform" {
   name           = "fraudstream-platform"
   zone           = var.zone
   machine_type   = "e2-highmem-4"
+  running        = !var.paused
   disk_size_gb   = 200
   network_name   = data.terraform_remote_state.network.outputs.network_name
   subnet_id      = data.terraform_remote_state.network.outputs.subnet_id

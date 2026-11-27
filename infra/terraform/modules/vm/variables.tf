@@ -47,3 +47,9 @@ variable "disk_size_gb" {
   type    = number
   default = 30
 }
+
+# A stopped VM keeps its disk and internal IP; its external IP is new when it starts again.
+variable "running" {
+  type    = bool
+  default = true
+}

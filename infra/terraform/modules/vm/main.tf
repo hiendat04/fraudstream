@@ -17,6 +17,7 @@ resource "google_compute_instance" "this" {
   tags                      = [var.name]
   labels                    = { role = "platform" }
   allow_stopping_for_update = true
+  desired_status            = var.running ? "RUNNING" : "TERMINATED"
 
   boot_disk {
     initialize_params {
