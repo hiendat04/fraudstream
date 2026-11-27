@@ -70,6 +70,7 @@ resume() {
   . k8s/gke/env.sh
   for _ in $(seq 60); do [ "$(kubectl get nodes -o name | wc -l)" -ge 2 ] && break; sleep 10; done
   kubectl wait node --all --for=condition=Ready --timeout=10m
+  kubectl -n kube-system rollout status deploy/konnectivity-agent --timeout=10m
   # NGINX back on the gateway IP, and Agent Substrate's Valkey on the pods' new IPs.
   ./k8s/gke/up.sh
   kubectl config use-context kind-fraudstream >/dev/null 2>&1 || true
