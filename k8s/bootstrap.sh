@@ -188,6 +188,7 @@ echo "==> Installing Kourier ${KOURIER_VERSION}"
 # Kourier is the gateway that sends requests to Knative services. Its controller
 # runs in knative-serving; only the gateway itself runs in kourier-system.
 curl -sfL "https://github.com/knative-extensions/net-kourier/releases/download/${KOURIER_VERSION}/kourier.yaml" \
+  | sed 's/^  type: LoadBalancer$/  type: NodePort/' \
   | with_gke_requests "$HERE/gke/requests/kourier.yaml" | kubectl apply -f -
 kubectl -n knative-serving wait --for=condition=Available --timeout=5m deploy/net-kourier-controller
 kubectl -n kourier-system wait --for=condition=Available --timeout=5m deploy/3scale-kourier-gateway

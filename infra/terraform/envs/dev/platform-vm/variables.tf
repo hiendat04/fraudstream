@@ -21,3 +21,9 @@ variable "admin_cidr" {
 variable "ssh_public_key" {
   type = string
 }
+
+# ./infra/session.sh pause sets this, and every other apply clears it.
+variable "paused" {
+  type    = bool
+  default = false
+}

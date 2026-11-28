@@ -24,13 +24,14 @@ echo "==> RustFS keys, made once in Vault"
 kubectl apply -f k8s/agents/substrate-secrets.yaml >/dev/null
 kubectl -n ate-system wait externalsecret substrate-rustfs --for=condition=Ready --timeout=2m >/dev/null
 rustfs() { kubectl -n ate-system get secret substrate-rustfs -o jsonpath="{.data.$1}" | base64 -d; }
+issuer=$(kubectl get --raw /.well-known/openid-configuration | jq -r .issuer)
 
 # No --wait: the API server can't be ready until Valkey is fixed below.
 echo "==> Agent Substrate ${SUBSTRATE_VERSION}"
 helm --kube-context "$CONTEXT" upgrade --install substrate-crds oci://ghcr.io/kagent-dev/substrate/helm/substrate-crds \
   --version "$SUBSTRATE_VERSION" -n ate-system --wait >/dev/null
 helm --kube-context "$CONTEXT" upgrade --install substrate oci://ghcr.io/kagent-dev/substrate/helm/substrate \
-  --version "$SUBSTRATE_VERSION" -n ate-system --force-conflicts \
+  --version "$SUBSTRATE_VERSION" -n ate-system --force-conflicts --set auth.jwt.issuer="$issuer" \
   --set rustfs.accessKey="$(rustfs accessKey)" --set rustfs.secretKey="$(rustfs secretKey)" >/dev/null
 
 echo "==> Valkey"

@@ -16,7 +16,8 @@ module "gke" {
   pods_range_name     = data.terraform_remote_state.network.outputs.pods_range_name
   services_range_name = data.terraform_remote_state.network.outputs.services_range_name
   machine_type        = "e2-highmem-2"
-  node_count          = 2
+  # No nodes while paused: the cluster and its volumes stay, and nothing bills by the hour.
+  node_count = var.paused ? 0 : 2
   # Agent Substrate installs gVisor on the node, which COS's read-only root does not allow.
   image_type   = "UBUNTU_CONTAINERD"
   disk_size_gb = 50

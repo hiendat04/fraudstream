@@ -7,6 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . k8s/gke/env.sh
+. k8s/cluster.sh
 : "${VM_IP:?the platform VM is not up: apply the platform-vm stack and run Ansible first}"
 
 echo "==> Tunnel to the VM's Vault"
@@ -33,6 +34,10 @@ kubectl apply -f - <<<"$services" >/dev/null
 ./k8s/bootstrap.sh
 ./k8s/observability/install.sh
 ./k8s/llm/install.sh
+
+echo "==> the VM's UIs behind the gateway"
+kubectl apply -f k8s/apis/secrets.yaml >/dev/null
+render k8s/gke/vm-ingress.yaml | kubectl apply -f - >/dev/null
 
 # The MCP install makes these keys too, but Jenkins has no Vault token, and the agent
 # platform waits for the agents' copies.

@@ -88,6 +88,23 @@ class VmServicesTest(TestCase):
         missing = {ns: f for ns, f in namespaces_naming_vm_stores().items() if ns not in listed}
         self.assertEqual(missing, {})
 
+    def test_ui_rows_are_mapped(self) -> None:
+        docs = docs_of("10.10.0.5", "fraudstream-apis", "kubeflow")
+        # NGINX finds no address when the Service port differs from the VM's, so a UI's are equal.
+        for name, host_port in (("airflow", 18081), ("jenkins", 18086), ("lakefs-ui", 18000)):
+            service = find(docs, "Service", name, "fraudstream-apis")
+            self.assertEqual(service["spec"]["clusterIP"], "None", name)
+            self.assertEqual(service["spec"]["ports"][0]["port"], host_port, name)
+            self.assertEqual(find(docs, "EndpointSlice", name, "fraudstream-apis")["ports"][0]["port"], host_port, name)
+        # Only NGINX, in front of fraudstream-apis, needs them.
+        self.assertNotIn("airflow", {d["metadata"]["name"] for d in docs if d["metadata"]["namespace"] == "kubeflow"})
+
+    def test_endpoints_are_marked_ready(self) -> None:
+        # NGINX skips an address whose ready condition isn't set; kube-proxy and DNS don't.
+        for doc in docs_of("10.10.0.5", "fraudstream-apis"):
+            if doc["kind"] == "EndpointSlice":
+                self.assertEqual(doc["endpoints"][0]["conditions"], {"ready": True}, doc["metadata"]["name"])
+
     def test_no_vm_ip_means_no_output(self) -> None:
         result = run_raw()
         self.assertNotEqual(result.returncode, 0)
