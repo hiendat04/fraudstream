@@ -283,6 +283,7 @@ services:
       MLFLOW_S3_ENDPOINT_URL: "http://minio:9000"
       AWS_ACCESS_KEY_ID: "${MINIO_ROOT_USER:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
       AWS_SECRET_ACCESS_KEY: "${MINIO_ROOT_PASSWORD:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+      MLFLOW_SERVER_ALLOWED_HOSTS: "mlflow:5000,localhost,localhost:${MLFLOW_PORT:-18085},127.0.0.1"
     command:
       - mlflow
       - server
@@ -291,7 +292,6 @@ services:
       - --backend-store-uri=postgresql+psycopg2://${POSTGRES_USER:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}:${POSTGRES_PASSWORD:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}@postgres:5432/mlflow
       - --artifacts-destination=s3://fraudstream/mlflow
       - --serve-artifacts
-      - --allowed-hosts=mlflow:5000,localhost,localhost:${MLFLOW_PORT:-18085},127.0.0.1
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:5000/health')\""]
       interval: 10s
