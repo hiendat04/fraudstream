@@ -7,7 +7,6 @@ module "network" {
   services_cidr = "10.30.0.0/20"
 }
 
-# Kept through a pause, so the gateway's sslip.io names stay the same; down releases it.
 resource "google_compute_address" "gateway" {
   name   = "fraudstream-gateway"
   region = var.region
