@@ -1,6 +1,7 @@
-# The platform VM's UIs on GKE's gateway, each behind the gateway login, through the
-# Services k8s/gke/vm_services.sh maps in this namespace. The gateway's Authorization header
-# stops at NGINX: Jenkins and lakeFS would take it for their own login and refuse it.
+# The platform VM's UIs on GKE's gateway, through the Services k8s/gke/vm_services.sh maps in
+# this namespace. Those without a login of their own sit behind the gateway login, whose
+# Authorization header stops at NGINX. Jenkins, DataHub, MinIO and lakeFS keep only their own:
+# their 401s make the browser forget the gateway password, so every request after asks for it again.
 # Rendered with the gateway domain:  render k8s/gke/vm-ingress.yaml | kubectl apply -f -
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -43,9 +44,6 @@ metadata:
   annotations:
     cert-manager.io/cluster-issuer: local-ca
     nginx.org/http-redirect-code: "308"
-    nginx.org/basic-auth-secret: gateway-htpasswd
-    nginx.org/basic-auth-realm: fraudstream
-    nginx.org/proxy-set-headers: "Authorization:"
     nginx.org/limit-req-rate: "60r/s"
     nginx.org/limit-req-burst: "200"
     nginx.org/limit-req-no-delay: "true"
@@ -109,9 +107,6 @@ metadata:
   annotations:
     cert-manager.io/cluster-issuer: local-ca
     nginx.org/http-redirect-code: "308"
-    nginx.org/basic-auth-secret: gateway-htpasswd
-    nginx.org/basic-auth-realm: fraudstream
-    nginx.org/proxy-set-headers: "Authorization:"
     nginx.org/limit-req-rate: "60r/s"
     nginx.org/limit-req-burst: "200"
     nginx.org/limit-req-no-delay: "true"
@@ -175,9 +170,6 @@ metadata:
   annotations:
     cert-manager.io/cluster-issuer: local-ca
     nginx.org/http-redirect-code: "308"
-    nginx.org/basic-auth-secret: gateway-htpasswd
-    nginx.org/basic-auth-realm: fraudstream
-    nginx.org/proxy-set-headers: "Authorization:"
     nginx.org/limit-req-rate: "60r/s"
     nginx.org/limit-req-burst: "200"
     nginx.org/limit-req-no-delay: "true"
@@ -209,9 +201,6 @@ metadata:
   annotations:
     cert-manager.io/cluster-issuer: local-ca
     nginx.org/http-redirect-code: "308"
-    nginx.org/basic-auth-secret: gateway-htpasswd
-    nginx.org/basic-auth-realm: fraudstream
-    nginx.org/proxy-set-headers: "Authorization:"
     nginx.org/limit-req-rate: "60r/s"
     nginx.org/limit-req-burst: "200"
     nginx.org/limit-req-no-delay: "true"
