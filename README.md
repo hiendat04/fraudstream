@@ -1,6 +1,6 @@
 # FraudStream
 
-**An end-to-end fraud detection platform that is deployed on cloud (GCS).** Messy batch and
+**An end-to-end fraud detection platform that is deployed on cloud (GCP).** Messy batch and
 streaming transactions go in. A tested, autoscaled, CI/CD-deployed fraud detection model comes
 out, with data quality, lineage and event-time correctness kept intact along the way.
 
@@ -89,10 +89,10 @@ watches it or ships it.
 
 | Flow | What moves |
 |---|---|
-| **B** batch | the offline CSVs from lakeFS's raw repository on MinIO through Spark's bronze, silver and gold, into Iceberg and PostgreSQL |
+| **B** batch | the offline CSVs, committed in lakeFS on MinIO, through Spark's bronze, silver and gold: every row into Iceberg on MinIO (B1), and a copy of each table saved to PostgreSQL for quick SQL (B2) |
 | **S** streaming | live events through Kafka and Flink: clean transactions, 5-minute features and late events, each to its own topic |
-| **O** orchestration | the engineer starts the DAGs and the replay producer; Airflow only starts work: the Spark jobs, Feast's materialize, the drift job and retraining. No data passes through it |
-| **G** governance | schemas and lineage into DataHub |
+| **O** orchestration | the engineer starts DP1 and the replay producer; each DAG's last check starts the next one. Airflow only starts work: the Spark jobs, Feast's materialize, the drift job and retraining. No data passes through it. There is no Spark cluster: each Spark task starts its own `local[4]` session in the Airflow scheduler's container, and a 1-slot pool runs one at a time |
+| **G** governance | PostgreSQL's schemas (G1) and each DAG's lineage and checks (G2), published to DataHub by `datahub/scripts/publish.sh` |
 | **I** inspection | an engineer's SQL on PostgreSQL and Trino |
 | **F** features | offline features from Iceberg, materialized into Redis; window features pushed online |
 | **T** training | point-in-time features to distributed training on Kubeflow, the model registered in MLflow |
@@ -100,8 +100,8 @@ watches it or ships it.
 | **M** monitoring | the drift job's PSI; metrics, logs and traces into Prometheus, Elasticsearch and Jaeger, all three read by Grafana |
 | **A** A/B testing | a new model version's share of traffic, set and promoted |
 | **D** delivery | a push, tested, built and deployed by Jenkins |
-| **K** cloud | Terraform and Ansible bring the serving path up on Google Cloud |
-| **V** security | every secret from Vault |
+| **K** cloud | `infra/session.sh` brings it all up on Google Cloud: Terraform builds the network, the registry, a GKE cluster and the platform VM; Ansible makes the VM the local Compose stack, seeded from local data; GKE runs the APIs, the model and Kubeflow, and reaches the VM's stores by their local names |
+| **V** security | every secret from Vault on the platform VM; External Secrets copies each one into the GKE namespace that reads it: NGINX, the Inference API, Grafana and Kubeflow |
 
 ### How a payment's features stay correct
 
@@ -145,13 +145,14 @@ and they answer from the same features and the same model, through MCP tools.
 
 | Flow | What moves |
 |---|---|
-| **Q** question | the analyst's question to the coordinator, then through the A2A gateway to a specialist restored for this conversation |
+| **Q** question | the analyst's question to the coordinator, then through the A2A gateway to a specialist, each one a sandboxed actor under gVisor, restored for this conversation |
 | **L** LLM | the coordinator's chat completions on every question, then each specialist's when the coordinator asks it, through the LLM gateway and llm-d to Qwen3 on llama.cpp |
 | **M** MCP tools | a specialist's tool calls through the MCP gateway to the servers, the APIs and the stores |
 | **R** RAG | the handbook, model cards and feature pages, chunked and embedded into Iceberg and pgvector by a job Airflow starts daily |
 | **D** delivery | an agent's prompt and manifest, deployed only when its eval questions pass |
 | **O** observability | the gateways' metrics and traces, the Data APIs' logs, and the dashboards on them |
-| **V** security | every key from Vault, synced into its namespace |
+| **V** security | every key from Vault on the platform VM, copied into its namespace on GKE by External Secrets |
+| **K** cloud | the same session on Google Cloud: the gateways, agents, LLMs and Data APIs on GKE; Airflow, the stores, MLflow, Jenkins and Vault on the platform VM |
 
 ### From a push to production
 
