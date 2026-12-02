@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Start or end a cloud session. "up" builds the whole platform on GCP. "pause" stops
-# what bills by the hour and keeps the disks, so "resume" brings it all back as it was.
-# "down" removes the session and its network, the gateway IP and the volumes' disks, then checks
-# nothing was left behind; "up" makes them again, on a new gateway IP. The registry, state bucket
-# and budget stay.
+# Start or stop a cloud session.
+#   up      build the whole platform on GCP, on a new gateway IP
+#   pause   stop what bills by the hour, keep the disks
+#   resume  bring it all back as it was
+#   down    remove the session, its network, gateway IP and disks, then check nothing's left
+# The registry, state bucket and budget always stay.
 #   ./infra/session.sh up | pause | resume | down | leftovers
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -13,7 +14,7 @@ export VAULT_ADDR VAULT_CACERT
 tf=infra/terraform/tf.sh
 
 preflight() {
-  # Ansible and the deploy read the cloud's passwords from Vault.
+  # Ansible and the deploy read the cloud passwords from Vault.
   vault token lookup >/dev/null 2>&1 \
     || { echo "vault is sealed or you are not logged in: ./infra/vault/unseal.sh, then vault login -method=userpass username=operator" >&2; exit 1; }
   command -v gke-gcloud-auth-plugin >/dev/null \
@@ -49,8 +50,8 @@ release_gateway() {
 
 pause() {
   release_gateway
-  # Knative's and Kourier's disruption budgets allow no evictions with one pod each, so GKE's own
-  # drain would wait an hour per resize. Deleting the pods skips the evictions; the budgets stay.
+  # Knative's and Kourier's disruption budgets block evictions with one pod each, so GKE's drain
+  # would wait an hour per resize. Deleting the pods skips that; the budgets stay.
   kubectl drain --selector cloud.google.com/gke-nodepool=default --ignore-daemonsets \
     --delete-emptydir-data --disable-eviction --force --timeout=10m
   "$tf" gke apply -auto-approve -input=false -var paused=true
@@ -61,10 +62,9 @@ pause() {
 
 resume() {
   "$tf" platform-vm apply -auto-approve -input=false
-  # Started again, the VM has a new external IP, which the start's apply saves before Google gives
-  # it. A refresh reads it into the outputs Ansible and env.sh connect to.
+  # A restarted VM gets a new external IP; refresh so Ansible and env.sh connect to it.
   "$tf" platform-vm apply -refresh-only -auto-approve -input=false
-  # Unseals the VM's Vault, which a restart seals, and starts the platform.
+  # Unseal the VM's Vault (a restart seals it) and start the platform.
   (cd infra/ansible && no_proxy='*' ansible-playbook site.yml)
   "$tf" gke apply -auto-approve -input=false
   . k8s/gke/env.sh
@@ -82,8 +82,8 @@ down() {
   fi
   "$tf" platform-vm destroy -auto-approve -input=false
   "$tf" gke destroy -auto-approve -input=false
-  # GKE keeps the disks its volumes made, and a health-check firewall rule, which would stop the
-  # network from going. Every pvc- disk here is one of those volumes; the cluster is gone, so none is attached.
+  # GKE leaves its volume disks and a health-check firewall rule behind, which block deleting the network.
+  # Every pvc- disk here is one of those, and with the cluster gone none is attached.
   disks=$(gcloud compute disks list --project "$GCP_PROJECT" --filter='name~^pvc-' --format='value(name)')
   [ -z "$disks" ] || gcloud compute disks delete $disks --zone "$GCP_ZONE" --project "$GCP_PROJECT" --quiet
   rules=$(gcloud compute firewall-rules list --project "$GCP_PROJECT" \
@@ -95,8 +95,8 @@ down() {
   leftovers
 }
 
-# After a pause, a stopped VM, the disks, the node-less cluster and the gateway IP are "paused":
-# only the IP bills by the hour, about $0.01. Anything running, and anything left after down, is LEFT.
+# After a pause, the stopped VM, disks, node-less cluster and gateway IP show as "paused" (only the IP
+# bills, ~$0.01/h). Anything running, or left after down, shows as LEFT.
 leftovers() {
   found=0
   list() { gcloud $1 list --project "$GCP_PROJECT" --format='value(name)' ${2:+--filter="$2"} 2>/dev/null \

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Initializes Vault once: one unseal key and the root token, kept outside the repo
-# in ~/.fraudstream/vault-init.json; then unseals it, turns on the audit log, the
-# KV store secret/ and the login for people, and makes the user operator.
-# Safe to run again: it only does what is still missing.
+# Initialize Vault once: the unseal key and root token go to ~/.fraudstream/vault-init.json, outside the repo.
+# Then unseal, enable the audit log, the secret/ KV store and userpass, and create the operator user.
+# Safe to rerun: only does what's missing.
 #   ./infra/vault/init.sh
 #   ./infra/vault/init.sh --new-password     set a new password for operator, and unlock it; Vault keeps only its hash
 set -euo pipefail
@@ -11,7 +10,7 @@ cd "$(dirname "$0")"
 export VAULT_ADDR VAULT_CACERT
 init_file=~/.fraudstream/vault-init.json
 
-# Starts Vault; it unseals only once initialized.
+# Start Vault; it only unseals once initialized.
 ./unseal.sh >/dev/null
 if [ "$(vault status -format=json | jq -r .initialized)" != true ]; then
   mkdir -p ~/.fraudstream
@@ -22,7 +21,7 @@ fi
 
 VAULT_TOKEN=$(jq -r .root_token "$init_file")
 export VAULT_TOKEN
-# Each step only when missing, so a run that stopped half way is finished by the next.
+# Each step only if missing, so the next run finishes a half-done one.
 vault audit list -format=json | jq -e '."file/"' >/dev/null || vault audit enable file file_path=stdout >/dev/null
 vault secrets list -format=json | jq -e '."secret/"' >/dev/null || vault secrets enable -path=secret kv-v2 >/dev/null
 vault auth list -format=json | jq -e '."userpass/"' >/dev/null || vault auth enable userpass >/dev/null
@@ -36,8 +35,8 @@ fi
 read -rsp "A password for the Vault user operator: " password; echo
 read -rsp "The same password again: " again; echo
 [ "$password" = "$again" ] || { echo "the passwords differ" >&2; exit 1; }
-# Through the API: the CLI's password=- keeps the newline a here-string adds. The
-# token goes in a header from a file descriptor, so neither shows in a command line.
+# Via the API: the CLI's password=- keeps the here-string's newline.
+# The token goes in a header from a file descriptor, so neither shows in a command line.
 jq -n --arg password "$password" '{password: $password, token_policies: "operator"}' |
   curl -sf --cacert "$VAULT_CACERT" -H @<(printf 'X-Vault-Token: %s\n' "$VAULT_TOKEN") \
     -X POST --data @- "$VAULT_ADDR/v1/auth/userpass/users/operator" >/dev/null

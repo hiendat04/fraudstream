@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Install the observability stack on the local cluster. Everything lands in the
-# observability namespace, and every UI sits behind the gateway. Safe to run again.
+# Install the observability stack into its own namespace, every UI behind the gateway. Safe to rerun.
 #   ./k8s/observability/install.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."

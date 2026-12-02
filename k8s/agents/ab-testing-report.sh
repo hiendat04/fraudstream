@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Judges the LLM split or the risk agent's from one window of Prometheus: a row per
-# variant, then pass, fail or inconclusive with the reasons.
+# Judge the LLM split or the risk agent's from one Prometheus window: a row per variant, then the verdict.
 #   ./k8s/agents/ab-testing-report.sh llm [30m]
 #   ./k8s/agents/ab-testing-report.sh agent 2h
 # Exits 0 on pass, 10 on fail and 12 when the candidate has too few calls to say.

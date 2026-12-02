@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
-# Copies every secret in use today into Vault, once: the stores' and CI's from
-# .env, the gateway login and the LLM, MCP and A2A keys from the cluster's Secrets.
-# A path that exists is kept as it is (check-and-set 0), so running it again
-# changes nothing. On a new machine, where neither has them, the passwords and keys
-# are made; only the GitHub token can't be, and is reported, and the script exits 1.
-# Runs as the operator; never prints a value.
+# Copy every secret in use into Vault, once: the stores' and CI's from .env, the gateway login and the
+# LLM, MCP and A2A keys from the cluster. Existing paths are kept (check-and-set 0), so rerunning changes nothing.
+# On a new machine the passwords and keys are generated; only the GitHub token can't be, so it's reported
+# and the script exits 1. Runs as operator; never prints a value.
 #   ./infra/vault/seed.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -17,11 +15,10 @@ kubectl() { command kubectl --context "$CONTEXT" "$@"; }
 random_key() { openssl rand -hex 24; }
 
 missing=0
-# Empty when the cluster is down, so the caller makes a new key instead of exiting.
+# Empty when the cluster is down, so the caller makes a new key instead of failing.
 secret() { kubectl -n "$1" get secret "$2" -o jsonpath="{.data.$3}" 2>/dev/null | base64 -d || true; }
 
-# put <path> <json object of fields>: written only if the path is new, with the
-# body from stdin and the token from a file descriptor, never in a command line.
+# put <path> <json fields>: write only if new; body from stdin, token from a file descriptor.
 put() {
   if vault kv metadata get -mount=secret "$1" >/dev/null 2>&1; then
     echo "  kept  $1"
@@ -65,7 +62,7 @@ put compose/airflow "$(jq -n '{fernet_key: env.AIRFLOW_FERNET_KEY, jwt_secret: e
   api_secret_key: env.AIRFLOW_API_SECRET_KEY}')"
 put cloud/postgres "$(jq -n '{password: env.CLOUD_POSTGRES_PASSWORD}')"
 
-# lakeFS's admin keys, shaped like AWS's because its S3 gateway is called with them.
+# lakeFS admin keys, AWS-shaped because its S3 gateway is called with them.
 : "${LAKEFS_ACCESS_KEY:=AKIA$(openssl rand -hex 8 | tr a-f A-F)}" "${LAKEFS_SECRET_KEY:=$(random_key)}"
 : "${LAKEFS_ENCRYPT_KEY:=$(random_key)}"
 export LAKEFS_ACCESS_KEY LAKEFS_SECRET_KEY LAKEFS_ENCRYPT_KEY

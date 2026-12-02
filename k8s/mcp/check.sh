@@ -1,18 +1,17 @@
 #!/usr/bin/env bash
-# Checks the MCP gateway end to end: keys, the tools each
-# consumer sees and may call, a real call to each server, the rate limit, and that
-# the gateway and the servers counted the calls in Prometheus.
+# End-to-end check of the MCP gateway: keys, which tools each consumer sees and can call,
+# a real call per server, the rate limit, and the Prometheus counts.
 #   ./k8s/mcp/check.sh                 the checks
 #   ./k8s/mcp/check.sh --loop 120      call a tool for 120 s, counting failures
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-# --context on every call, not use-context: install.sh may be writing the kubeconfig at the same time.
+# --context on every call: install.sh may be rewriting the kubeconfig.
 . k8s/cluster.sh
 kubectl() { command kubectl --context "$CONTEXT" "$@"; }
 kubectl -n mcp wait --for=condition=Programmed gateway/mcp-gateway --timeout=60s >/dev/null
 
 key() { kubectl -n mcp get secret "mcp-key-$1" -o jsonpath='{.data.key}' | base64 -d; }
-# The binary, not the function: a function in the background runs in a subshell, and killing that can leave kubectl listening.
+# Kill the binary, not a function: a function runs in a subshell and can leave kubectl listening.
 command kubectl --context "$CONTEXT" -n mcp port-forward svc/mcp-gateway 18090:8080 >/dev/null &
 forward=$!
 trap 'kill $forward' EXIT

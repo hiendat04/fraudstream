@@ -1,18 +1,13 @@
 #!/usr/bin/env bash
-# Print a Service and an EndpointSlice per VM store and namespace, so GKE pods
-# reach the platform VM by the names they use on kind (postgres, minio, vault...).
-# A Service without a selector sends its port to whatever the EndpointSlice says:
-# the VM's internal IP and the host port Compose publishes there. Where the two ports
-# match, the Service is headless: DNS answers with the VM's IP, and pods get no
-# <NAME>_PORT=tcp://... variables, which would replace the images' own POSTGRES_PORT,
-# REDIS_PORT and MINIO_PORT. Only a changed port needs a cluster IP. The UIs are mapped in
-# fraudstream-apis only, for NGINX (k8s/gke/vm-ingress.yaml).
+# Print a Service and EndpointSlice per VM store and namespace, so GKE pods reach the VM by the kind names.
+# A selector-less Service points at the VM's IP and Compose's host port. Same port: headless, so pods get no
+# <NAME>_PORT variables overriding POSTGRES_PORT, REDIS_PORT and MINIO_PORT.
+# UIs are only mapped in fraudstream-apis, for NGINX (k8s/gke/vm-ingress.yaml).
 #   k8s/gke/vm_services.sh VM_IP [NAMESPACE...] | kubectl apply -f -
 set -euo pipefail
 vm_ip=${1:?usage: $0 VM_IP [NAMESPACE...]}
 shift
-# The namespaces whose pods name a VM store. vault is read only by External Secrets'
-# controller, and default is where bootstrap.sh probes the lakehouse.
+# Namespaces whose pods use a VM store. vault: External Secrets' controller; default: bootstrap.sh's lakehouse probe.
 NAMESPACES=(default external-secrets fraudstream-apis kserve-models kubeflow)
 [ $# -gt 0 ] || set -- "${NAMESPACES[@]}"
 
@@ -30,7 +25,7 @@ trino 8080 18082
 lakefs 8000 18000
 EOF
 )
-# NGINX finds no address when the Service port differs from the VM's, so each UI's port is its host port.
+# NGINX finds no address when the ports differ, so each UI uses its host port.
 uis=$(cat <<'EOF'
 airflow 18081 18081
 jenkins 18086 18086

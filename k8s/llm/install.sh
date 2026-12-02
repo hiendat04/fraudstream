@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# Installs the LLM inference platform on the kind cluster: the Gateway API and
-# Inference Extension CRDs, agentgateway, the model cache, the llama.cpp model
-# servers, an llm-d endpoint picker per model, the Gateway with its models, and the
-# policy on it. Safe to run again: keys that exist are kept.
+# Install the LLM platform: Gateway API and Inference Extension CRDs, agentgateway, the model cache,
+# llama.cpp servers, an llm-d picker per model, and the Gateway with its models and policy. Safe to rerun.
 #   ./k8s/llm/install.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -10,8 +8,7 @@ source k8s/versions.sh
 . k8s/cluster.sh
 kubectl config use-context "$CONTEXT" >/dev/null
 
-# CRDs go on separately from their charts: Helm installs CRDs once and never
-# updates them.
+# CRDs separately: Helm installs them once and never updates them.
 echo "==> Gateway API and Inference Extension CRDs"
 kubectl apply --server-side -f \
   "https://github.com/kubernetes-sigs/gateway-api/releases/download/${GATEWAY_API_VERSION}/standard-install.yaml" >/dev/null
@@ -27,7 +24,7 @@ helm upgrade --install agentgateway oci://cr.agentgateway.dev/charts/agentgatewa
 
 echo "==> model cache (first run downloads about 6 GB)"
 kubectl create namespace llm --dry-run=client -o yaml | kubectl apply -f - >/dev/null
-# A finished Job can't be changed, so it is replaced each run; it skips files it has.
+# A finished Job can't change, so replace it each run; it skips files it already has.
 kubectl -n llm delete job fetch-models --ignore-not-found >/dev/null
 kubectl apply -f k8s/llm/models/fetch.yaml >/dev/null
 kubectl -n llm wait --for=condition=complete job/fetch-models --timeout=45m
@@ -48,8 +45,7 @@ for pool in qwen3-4b qwen3-1-7b; do
     --wait --timeout 5m >/dev/null
 done
 
-# A key is made once per consumer in Vault and kept. External Secrets copies each
-# key, and the gateway's list of key hashes with the models each consumer may use.
+# Keys are made once per consumer in Vault. External Secrets syncs them and the gateway's key-hash list.
 echo "==> API keys"
 for consumer in benchmark agents risk-agent-b; do ./infra/vault/new-key.sh "llm/$consumer"; done
 kubectl apply -f k8s/llm/secrets.yaml >/dev/null

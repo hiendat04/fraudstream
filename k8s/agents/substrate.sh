@@ -1,19 +1,14 @@
 #!/usr/bin/env bash
-# Installs Agent Substrate on the kind cluster, the runtime that runs sandboxed
-# agents as gVisor actors on a pool of pre-warmed workers: its CRDs, then its
-# control plane, router, node agent, Valkey and RustFS in ate-system. RustFS,
-# which keeps the actors' snapshots, gets a key pair made once and kept, in
-# place of the chart's default login. Valkey on the 0.0.9 chart remembers pod
-# IPs, so after its pods move (a Docker restart) the cluster stays down: each
-# node is made to announce its current IP, the nodes are told where the others
-# are now, the API server and controller reconnect, and the sandbox workers
-# register again on their new IPs. kagent's chart makes the
-# worker pool. Safe to run again, and run it again after a Docker restart.
+# Install Agent Substrate, which runs sandboxed agents as gVisor actors on pre-warmed workers:
+# CRDs, then the control plane, router, node agent, Valkey and RustFS in ate-system.
+# RustFS keeps the actors' snapshots and gets a key pair made once, instead of the chart's default login.
+# Valkey on chart 0.0.9 remembers pod IPs, so after a Docker restart the cluster is pointed at the new ones.
+# Safe to rerun; rerun after a Docker restart.
 #   ./k8s/agents/substrate.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 source k8s/versions.sh
-# --context on every call, not use-context: another script may be writing the kubeconfig at the same time.
+# --context on every call: another script may be rewriting the kubeconfig.
 . k8s/cluster.sh
 kubectl() { command kubectl --context "$CONTEXT" "$@"; }
 
@@ -42,7 +37,7 @@ kubectl -n ate-system patch statefulset valkey-cluster --type json -p '[
   {"op": "add", "path": "/spec/template/spec/containers/0/env",
    "value": [{"name": "POD_IP", "valueFrom": {"fieldRef": {"fieldPath": "status.podIP"}}}]}]' >/dev/null
 kubectl -n ate-system rollout status statefulset/valkey-cluster --timeout=5m
-# After the chart's job made the cluster: meeting nodes before that would stop it.
+# Only after the chart's job made the cluster: meeting nodes earlier breaks it.
 kubectl -n ate-system wait job/valkey-cluster-init --for=condition=Complete --timeout=5m >/dev/null
 for ip in $(kubectl -n ate-system get pods -l app=valkey-cluster -o jsonpath='{.items[*].status.podIP}'); do
   kubectl -n ate-system exec valkey-cluster-0 -c valkey -- valkey-cli cluster meet "$ip" 6379 >/dev/null
@@ -55,8 +50,8 @@ kubectl -n ate-system rollout status deploy/ate-api-server-deployment --timeout=
 kubectl -n ate-system wait deploy --all --for=condition=Available --timeout=5m
 
 echo "==> the sandbox workers, registered on their current IPs"
-# A Docker restart restarts pods in place: same name, new IP. The workers then
-# never register again, and every agent session is routed to an old address.
+# A Docker restart keeps pod names but changes IPs. The workers then never register again,
+# and every session is routed to an old address.
 if kubectl -n kagent get deploy kagent-default-deployment >/dev/null 2>&1; then
   kubectl -n kagent rollout restart deploy/kagent-default-deployment >/dev/null
   kubectl -n kagent rollout status deploy/kagent-default-deployment --timeout=5m

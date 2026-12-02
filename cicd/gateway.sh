@@ -1,9 +1,7 @@
-# Sourced by scripts that call an API through the gateway. gateway_curl is curl
-# that trusts the local CA and connects to NGINX whatever the host name, so the
-# certificate is checked against the real host.
-#   GATEWAY_ADDRESS  where NGINX listens: the kind node from Jenkins, 127.0.0.1 from local computer;
-#                    on gke, the gateway's IP, read from its sslip.io name
-#   GATEWAY_CA       the local CA certificate; read from the cluster when unset
+# Sourced by scripts that call an API through the gateway.
+# gateway_curl: curl that trusts the local CA and always connects to NGINX, so the cert is checked against the real host.
+#   GATEWAY_ADDRESS  where NGINX listens: the kind node from Jenkins, 127.0.0.1 locally, the gateway IP on gke
+#   GATEWAY_CA       the local CA cert; read from the cluster when unset
 . k8s/cluster.sh
 if [ "$FRAUDSTREAM_CLUSTER" = gke ]; then
   gateway_address=${GATEWAY_ADDRESS:-${DOMAIN%.sslip.io}}

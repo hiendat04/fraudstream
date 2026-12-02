@@ -1,6 +1,5 @@
-# Sourced by every script that talks to a cluster: which cluster, and the three
-# names that differ between local dev (kind) and GCP (gke). POSIX sh, so the
-# Jenkinsfile's sh steps can source it too.
+# Sourced by every script that talks to a cluster: kind or gke, and the names that differ.
+# POSIX sh, so the Jenkinsfile's sh steps can source it too.
 #   ./k8s/llm/check.sh
 #   FRAUDSTREAM_CLUSTER=gke FRAUDSTREAM_DOMAIN=<gateway ip>.sslip.io \
 #   FRAUDSTREAM_IMAGE_REGISTRY=<repository url> ./k8s/llm/check.sh
@@ -23,15 +22,13 @@ case "$FRAUDSTREAM_CLUSTER" in
 esac
 export FRAUDSTREAM_CLUSTER CONTEXT DOMAIN IMAGE_REGISTRY
 
-# A manifest with the gateway names written for the laptop, for this cluster.
+# A manifest's gateway names, written for local, rewritten for this cluster.
 render() { sed "s/fraudstream\.localhost/$DOMAIN/g" "$1"; }
 
 # An image repository on this cluster: the local name on kind, the registry's on gke.
 image() { echo "${IMAGE_REGISTRY:+$IMAGE_REGISTRY/}$1"; }
 
-# GKE's two nodes have 4 vCPU between them, where the charts' defaults reserve about
-# 7, so the installs there carry smaller CPU requests from k8s/gke/requests/. kind
-# gets nothing extra from either helper.
+# GKE's two nodes have 4 vCPU but the charts reserve ~7, so gke installs add smaller requests from k8s/gke/requests/.
 # The arguments on gke, nothing on kind, as in:  helm upgrade ... $(on_gke --values <file>)
 on_gke() { if [ "$FRAUDSTREAM_CLUSTER" = gke ]; then echo "$@"; fi; }
 

@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# Checks the LLM gateway end to end: keys, the model allowlist, the request limit
-# and PII masking, from a curl pod inside the cluster, and that the gateway counted
-# the mask.
+# End-to-end check of the LLM gateway from a curl pod: keys, model allowlist, rate limit, PII masking and its metric.
 #   ./k8s/llm/check.sh
-# The split of fraud-detection-llm between versions has its own check: ./k8s/llm/check-split.sh
+# The fraud-detection-llm split has its own check: ./k8s/llm/check-split.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . k8s/cluster.sh
@@ -56,8 +54,7 @@ after=$(masks)
 if [ "$after" -gt "$before" ]; then echo "ok   the gateway masked PII ($before -> $after)"
 else echo "FAIL the gateway counted no mask ($before -> $after)"; phase=Failed; fi
 kubectl -n llm delete pod llm-check >/dev/null
-# Every dashboard panel must have data. The requests above produced some; Prometheus
-# scrapes every 15 seconds.
+# Every dashboard panel must have data; Prometheus scrapes every 15 s.
 sleep 30
 prom=/api/v1/namespaces/observability/services/kps-prometheus:9090/proxy/api/v1/query
 python3 - "$prom" <<'PY' || phase=Failed

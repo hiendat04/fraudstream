@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Run Terraform for one stack of the dev environment, with the settings from .env
-# and the stack's state in the project's bucket.
+# Run Terraform for one dev stack, with settings from .env and state in the project's bucket.
 #   ./infra/terraform/tf.sh network plan
 #   ./infra/terraform/tf.sh gke apply -auto-approve
 set -euo pipefail

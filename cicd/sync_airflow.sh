@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Copy what Airflow and the stream push job run into a deploy folder. Jenkins does this on every deploy;
-# run it once by hand so the folder is filled before Airflow first starts.
+# Copy what Airflow and the stream push job run into a deploy folder.
+# Jenkins does this on every deploy; run it once by hand before Airflow first starts.
 #   ./cicd/sync_airflow.sh /your/airflow/deploy/folder
 set -euo pipefail
 

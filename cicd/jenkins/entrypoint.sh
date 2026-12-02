@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Trusts Vault's CA, then starts Jenkins as the image would. Jenkins reads its
-# credentials from Vault over HTTPS, and Vault's certificate comes from a CA of
-# its own, so the JVM gets a truststore with the default CAs plus that one.
+# Trust Vault's CA, then start Jenkins as usual.
+# Jenkins reads its credentials from Vault over HTTPS, and Vault's cert comes from its own CA.
 set -euo pipefail
 truststore=/var/jenkins_home/cacerts
 cp "$JAVA_HOME/lib/security/cacerts" "$truststore"

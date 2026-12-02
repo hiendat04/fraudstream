@@ -1,5 +1,4 @@
-# Sourced, not run: exports the stores', the gateway's, CI's and Airflow's secrets
-# from Vault into the current shell, for Docker Compose and for jobs run by hand.
+# Source it, don't run it: exports the secrets from Vault into this shell, for Compose and jobs run by hand.
 # Needs Vault unsealed and `vault login -method=userpass username=operator`.
 #   . infra/vault/env.sh
 #   PYTHONPATH=src python -m fraudstream.jobs.silver.transactions
@@ -11,7 +10,7 @@ vault token lookup >/dev/null 2>&1 || {
   return 1 2>/dev/null || exit 1
 }
 
-# Assigned first and exported after, so a failed read stops the script.
+# Assign first, export after, so a failed read stops the script.
 _vault_field() { vault kv get -mount=secret -field="$2" "$1"; }
 POSTGRES_USER=$(_vault_field platform/postgres login)
 POSTGRES_PASSWORD=$(_vault_field platform/postgres password)
@@ -33,12 +32,11 @@ LAKEFS_ENCRYPT_KEY=$(_vault_field compose/lakefs encrypt_key)
 MINIO_ACCESS_KEY=$MINIO_ROOT_USER
 MINIO_SECRET_KEY=$MINIO_ROOT_PASSWORD
 
-# Jenkins' own Vault login, a fresh secret id each run: Jenkins reads every other
-# credential from Vault with it when a build uses one.
+# Jenkins' own Vault login, a fresh secret id each run; it reads every other credential with it.
 VAULT_ROLE_ID=$(vault read -field=role_id auth/approle/role/jenkins/role-id)
 VAULT_SECRET_ID=$(vault write -f -field=secret_id auth/approle/role/jenkins/secret-id)
 
-# Airflow's, the same way: its secrets backend reads the connections with it.
+# Same for Airflow: its secrets backend reads the connections with it.
 AIRFLOW_VAULT_ROLE_ID=$(vault read -field=role_id auth/approle/role/airflow/role-id)
 AIRFLOW_VAULT_SECRET_ID=$(vault write -f -field=secret_id auth/approle/role/airflow/secret-id)
 export POSTGRES_USER POSTGRES_PASSWORD MINIO_ROOT_USER MINIO_ROOT_PASSWORD MINIO_ACCESS_KEY MINIO_SECRET_KEY \

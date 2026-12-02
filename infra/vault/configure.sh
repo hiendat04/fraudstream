@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# Sets who may log in to Vault and what each may read: one policy per reader from
-# infra/vault/policies/, an AppRole each for Jenkins and Airflow, and Kubernetes
-# auth with one role per namespace, for that namespace's ServiceAccount
-# vault-secrets. Uses the root token in ~/.fraudstream/vault-init.json. Safe to run
-# again; run it with `kubernetes` alone after the kind cluster is made anew.
+# Set who can log in to Vault and what they can read: a policy per reader (infra/vault/policies/),
+# AppRoles for Jenkins and Airflow, and Kubernetes auth with a role per namespace (ServiceAccount vault-secrets).
+# Uses the root token in ~/.fraudstream/vault-init.json. Safe to rerun; after recreating kind, run `kubernetes` only.
 #   ./infra/vault/configure.sh
 #   ./infra/vault/configure.sh kubernetes
 set -euo pipefail
@@ -14,8 +12,7 @@ export VAULT_ADDR VAULT_CACERT VAULT_TOKEN
 . k8s/cluster.sh
 kubectl() { command kubectl --context "$CONTEXT" "$@"; }
 
-# A JSON body from stdin and the token from a file descriptor, so a secret in the
-# body never shows in a command line.
+# JSON body from stdin, token from a file descriptor: no secret in a command line.
 api() {
   curl -sf --cacert "$VAULT_CACERT" -H @<(printf 'X-Vault-Token: %s\n' "$VAULT_TOKEN") \
     -X POST --data @- "$VAULT_ADDR/v1/$1" >/dev/null
@@ -48,8 +45,8 @@ kubernetes() {
   local ca reviewer namespace
   ca=$(kubectl config view --raw --minify -o jsonpath='{.clusters[0].cluster.certificate-authority-data}' | base64 -d)
   reviewer=$(kubectl -n external-secrets get secret vault-token-reviewer -o jsonpath='{.data.token}' | base64 -d)
-  # On kind, Vault reaches the API server over the Compose network the kind node joined;
-  # the kubeconfig's own address is the laptop's port. GKE's is reachable from the VM.
+  # On kind, Vault reaches the API server over the Compose network (the kubeconfig's address is a
+  # local port). GKE's is reachable from the VM.
   local host=https://fraudstream-control-plane:6443
   if [ "$FRAUDSTREAM_CLUSTER" = gke ]; then
     host=$(kubectl config view --raw --minify -o jsonpath='{.clusters[0].cluster.server}')

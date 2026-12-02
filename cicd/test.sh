@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 run_root()          { PYTHONPATH=src:airflow/include uv run python -m unittest discover -s tests/unit -p 'test_*.py'; }
-# Needs Docker: each test starts its own throwaway containers. Not in the default list.
+# Needs Docker: each test starts its own containers. Not run by default.
 run_integration()   { PYTHONPATH=src:airflow/include uv run --extra storage --extra integration python -m unittest discover -s tests/integration -p 'test_*.py'; }
 run_ml()            { cd ml && PYTHONPATH=src uv run python -m unittest discover -s tests; }
 run_pipelines()     { cd pipelines && PYTHONPATH=src uv run python -m unittest discover -s tests; }

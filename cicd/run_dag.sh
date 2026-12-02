@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Trigger one Airflow DAG run and wait for it; exit 0 only if it succeeds. Jenkins runs this after a
-# deploy, and it works the same by hand. Airflow runs in Docker Compose as fraudstream-airflow-scheduler.
+# Trigger one Airflow DAG run and wait; exit 0 only on success. Jenkins runs it after a deploy.
 #   ./cicd/run_dag.sh fraudstream_rag_index [timeout_seconds]
 set -euo pipefail
 

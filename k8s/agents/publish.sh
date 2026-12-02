@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
-# Publishes the agents and their MCP servers to agentregistry from
-# k8s/agents/registry.yaml, with arctl, the registry's command line, fetched once
-# and checked against its release's checksum. Safe to run again: arctl applies
-# each record as it is in the file.
+# Publish the agents and MCP servers in k8s/agents/registry.yaml to agentregistry with arctl
+# (downloaded once, checksum verified). Safe to rerun.
 #   ./k8s/agents/publish.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 source k8s/versions.sh
-# --context on every call, not use-context: another script may be writing the kubeconfig at the same time.
+# --context on every call: another script may be rewriting the kubeconfig.
 . k8s/cluster.sh
 kubectl() { command kubectl --context "$CONTEXT" "$@"; }
 
@@ -24,7 +22,7 @@ if [ ! -x "$arctl" ]; then
 fi
 
 echo "==> the registry records"
-# The binary, not the function: a function in the background runs in a subshell, and killing that can leave kubectl listening.
+# Kill the binary, not a function: a function runs in a subshell and can leave kubectl listening.
 command kubectl --context "$CONTEXT" -n agentregistry port-forward svc/agentregistry 18121:12121 >/dev/null &
 forward=$!
 trap 'kill $forward 2>/dev/null' EXIT

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Makes a key in Vault, once: 48 random hex characters at secret/<path>, in the
-# field key or in each field named. Written with check-and-set 0, so a key that
-# exists is never changed. Prints made or kept, never the key.
+# Create a key in Vault once: 48 random hex chars at secret/<path>, in field `key` or each field named.
+# Check-and-set 0, so an existing key never changes. Prints made or kept, never the key.
 #   ./infra/vault/new-key.sh llm/benchmark
 #   ./infra/vault/new-key.sh agents/substrate-rustfs access_key secret_key
 set -euo pipefail

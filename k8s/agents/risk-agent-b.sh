@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Applies risk-agent-b: the risk agent made from risk-agent.yaml on small-model-config,
-# so the two differ only in their model config. It takes the risk agent's prompt and
-# prompt version, so run it again after the risk agent's prompt is deployed.
+# Apply risk-agent-b: risk-agent.yaml on small-model-config, so only the model differs.
+# It copies the risk agent's prompt version, so rerun it after that prompt is deployed.
 #   ./k8s/agents/risk-agent-b.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."

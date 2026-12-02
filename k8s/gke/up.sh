@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Install the whole Kubernetes platform on GKE with the same installers kind uses.
-# Needs the platform VM up (Ansible done) and `vault login -method=userpass
-# username=operator`. Every Vault call goes to the VM's Vault, through an SSH tunnel:
-# that's the Vault the cluster's External Secrets read. Safe to run again.
+# Install the whole Kubernetes platform on GKE with the same installers as kind.
+# Needs the VM up (Ansible done) and `vault login -method=userpass username=operator`.
+# Vault calls go to the VM's Vault over an SSH tunnel: the one External Secrets reads. Safe to rerun.
 #   ./k8s/gke/up.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -14,10 +13,10 @@ echo "==> Tunnel to the VM's Vault"
 tunnel=$(mktemp -u)
 ssh -f -N -M -S "$tunnel" -o ExitOnForwardFailure=yes -L "18200:$VM_IP:8200" "${vm[@]}"
 trap 'ssh -S "$tunnel" -O exit "${vm[@]}" 2>/dev/null' EXIT
-# The certificate names localhost, so the tunnel's end verifies like the local's Vault.
+# The cert names localhost, so the tunnel end verifies like the local Vault.
 export VAULT_ADDR=https://localhost:18200 VAULT_CACERT=$PWD/infra/vault/tls/ca.crt
-# The VM's Vault knows only the tokens in its snapshot. A login made since is asked for
-# again here; the token stays in this shell and the local ~/.vault-token is left alone.
+# The VM's Vault only knows the tokens in its snapshot, so log in again here.
+# The token stays in this shell; ~/.vault-token is untouched.
 if ! vault token lookup >/dev/null 2>&1; then
   echo "    the VM's Vault doesn't know your token: log in to it"
   VAULT_TOKEN=$(vault login -token-only -method=userpass username=operator)
@@ -39,9 +38,8 @@ echo "==> the VM's UIs behind the gateway"
 kubectl apply -f k8s/apis/secrets.yaml >/dev/null
 render k8s/gke/vm-ingress.yaml | kubectl apply -f - >/dev/null
 
-# The MCP install makes these keys too, but Jenkins has no Vault token, and the agent
-# platform waits for the agents' copies.
+# The MCP install makes these too, but Jenkins has no Vault token and the agent platform waits for them.
 for consumer in context-agent risk-agent mcp-check; do ./infra/vault/new-key.sh "mcp/$consumer"; done
-# The APIs, the MCP servers and the agents come from Jenkins's first DEPLOY_ALL build, in that order.
+# Jenkins' first DEPLOY_ALL build deploys the APIs, MCP servers and agents, in that order.
 ./k8s/agents/install.sh platform
 echo "up: the platform on $CONTEXT, the gateway on https://*.$FRAUDSTREAM_DOMAIN; next, a DEPLOY_ALL build"

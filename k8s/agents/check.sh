@@ -1,28 +1,19 @@
 #!/usr/bin/env bash
-# Checks the agent platform end to end: the global model config, that ids and
-# dates reach the model unmasked through the LLM gateway's PII guard with
-# thinking off, that each agent sees only its own tools, that the agents' calls go
-# through the A2A gateway, which refuses a caller without a key or outside its
-# allow-list and hands out agent cards with its own address (the risk agent's own
-# card even while its calls are split with risk-agent-b, which must be on the risk
-# agent's prompt and small-model-config), that the sandboxed coordinator is
-# reached through it with a key and reaches both specialists through it in fresh
-# sessions, that every
-# agent answers its eval questions with the right tool calls and the stores' and
-# the model's numbers (each agent's result pushed to the Pushgateway for the A/B
-# report), that the coordinator's questions are counted at the risk
-# agent and at the A2A gateway and make one trace through both, that the MCP
-# gateway counted each specialist's tool calls, that every worker for the
-# sandboxed agents is ready, that Jaeger counted the
-# calls at each agent, and that the registry holds the agents and their MCP
-# servers.
+# End-to-end check of the agent platform:
+#   - the global model config; ids and dates pass the LLM gateway's PII guard unmasked
+#   - each agent sees only its own tools
+#   - agent calls go through the A2A gateway, which refuses callers without a key or off its allow-list
+#   - risk-agent-b runs the risk agent's prompt on small-model-config
+#   - the sandboxed coordinator reaches both specialists through the gateway
+#   - every agent passes its eval questions (results pushed for the A/B report)
+#   - the calls show up in Prometheus and Jaeger, and the registry holds the agents and MCP servers
 #   ./k8s/agents/check.sh            the checks
 #   ./k8s/agents/check.sh --load 3 --agent coordinator-agent   three questions at once, to watch the workers share them
 #   ./k8s/agents/check.sh --agent coordinator-agent            only that agent's eval questions
 #   ./k8s/agents/check.sh --agent risk-agent-b                 the risk agent's eval questions, asked of risk-agent-b
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-# --context on every call, not use-context: install.sh may be writing the kubeconfig at the same time.
+# --context on every call: install.sh may be rewriting the kubeconfig.
 . k8s/cluster.sh
 kubectl() { command kubectl --context "$CONTEXT" "$@"; }
 
@@ -38,7 +29,7 @@ expect() {
 forwards=()
 card=$(mktemp)
 trap 'for pid in "${forwards[@]}"; do kill "$pid" 2>/dev/null; done; wait 2>/dev/null; rm -f "$card"' EXIT
-# The binary, not the function: a function in the background runs in a subshell, and killing that can leave kubectl listening.
+# Kill the binary, not a function: a function runs in a subshell and can leave kubectl listening.
 forward() { command kubectl --context "$CONTEXT" -n "$1" port-forward "svc/$2" "$3" >/dev/null & forwards+=($!); sleep 2; }
 prom=/api/v1/namespaces/observability/services/kps-prometheus:9090/proxy/api/v1/query
 promql() {
@@ -164,7 +155,7 @@ raise SystemExit(0 if ok else 1)
 PY
 
 echo "==> replicas"
-# Every agent is sandboxed: its replicas are the workers that run its sessions, a fixed pool.
+# Every agent is sandboxed: its replicas are the fixed pool of workers running its sessions.
 expect "the workers ready" "$(kubectl -n kagent get workerpool kagent-default -o jsonpath='{.spec.replicas}')" \
   "$(kubectl -n kagent get deploy kagent-default-deployment -o jsonpath='{.status.readyReplicas}')"
 

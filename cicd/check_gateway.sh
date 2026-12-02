@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# Check that one API is reachable only the way the gateway intends: HTTPS with a
-# certificate from the local CA, and the right password.
+# Check an API is only reachable as intended: HTTPS with the local CA and the right password.
 
 #   . infra/vault/env.sh
 #   GATEWAY_ADDRESS=127.0.0.1 ./cicd/check_gateway.sh inference.fraudstream.localhost
 #   GATEWAY_ADDRESS=127.0.0.1 ./cicd/check_gateway.sh kagent.fraudstream.localhost /health
 
-# Needs GATEWAY_USER and GATEWAY_PASSWORD. From the local computer, add GATEWAY_ADDRESS=127.0.0.1.
+# Needs GATEWAY_USER and GATEWAY_PASSWORD; add GATEWAY_ADDRESS=127.0.0.1 when run locally.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . cicd/gateway.sh

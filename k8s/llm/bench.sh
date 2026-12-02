@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# Runs one guidellm goodput search against the LLM gateway from inside the cluster,
-# prints guidellm's summary and saves the full report. The workload and the SLA are
-# fixed in bench/job.yaml so every run is comparable. A fixed concurrency can replace
-# the search when it would stop before reaching what the experiment changes.
+# Run one guidellm goodput search against the LLM gateway from inside the cluster; print the summary, save the report.
+# The workload and SLA are fixed in bench/job.yaml so runs compare. A fixed concurrency can replace the search.
 #   ./k8s/llm/bench.sh <label> [model] [prefixes] [profile]
 #   ./k8s/llm/bench.sh 0-baseline
 #   ./k8s/llm/bench.sh 2-two-slots qwen3-4b 1 kind=concurrent,streams=2
@@ -21,8 +19,7 @@ kubectl -n llm delete job "$job" --ignore-not-found >/dev/null
 sed -e "s#__JOB__#$job#" -e "s#__MODEL__#$model#" -e "s#__PREFIXES__#$prefixes#" \
   -e "s#__PROFILE__#$profile#" -e "s#__IMAGE__#$GUIDELLM_IMAGE#" k8s/llm/bench/job.yaml | kubectl apply -f - >/dev/null
 echo "==> $job: $model, $prefixes shared prefix(es), $profile; takes 15-40 minutes"
-# Wait for either outcome: waiting only for Complete would sit out the whole
-# timeout when the Job fails.
+# Wait for either outcome, or a failed Job sits out the whole timeout.
 until kubectl -n llm get job "$job" -o jsonpath='{.status.conditions[?(@.status=="True")].type}' \
   | grep -qE 'Complete|Failed'; do sleep 15; done
 if ! kubectl -n llm get job "$job" -o jsonpath='{.status.conditions[?(@.status=="True")].type}' | grep -q Complete; then

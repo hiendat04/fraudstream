@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Make an image built on local available to the cluster: loaded into the
-# kind node, or pushed to Artifact Registry with the VM's own service account.
+# Make a locally built image available to the cluster: load it into kind, or push it to Artifact Registry.
 #   ./cicd/ship_image.sh fraudstream-inference:9f789a7
 set -euo pipefail
 cd "$(dirname "$0")/.."

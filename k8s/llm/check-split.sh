@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Sends one-token requests to the virtual model fraud-detection-llm and counts which version
-# answered each, next to the live weights. The candidate's model server must be up.
-# Exits 1 on any reply other than 200, or when a version with a weight never answered.
+# Send one-token requests to fraud-detection-llm and count which version answered, next to the live weights.
+# The candidate's server must be up. Exits 1 on a non-200, or if a weighted version never answers.
 #   ./k8s/llm/check-split.sh [requests]
 set -euo pipefail
 

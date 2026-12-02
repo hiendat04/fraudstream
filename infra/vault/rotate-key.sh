@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Replaces a gateway key in Vault with a new random one. External Secrets copies it
-# and its hash to the cluster within a minute; the old key stops working then.
-# Check-and-set on the current version, so two rotations at once can't both win.
+# Replace a gateway key in Vault with a new random one. External Secrets syncs it within a minute,
+# then the old key stops working. Check-and-set on the current version, so two rotations can't both win.
 # The old version stays in Vault's history.
 #   ./infra/vault/rotate-key.sh a2a/a2a-check
 set -euo pipefail

@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# Applies an agent's YAML, read from stdin. A sandboxed agent's sessions start
-# from a golden snapshot that keeps the prompt it was built with, so a
-# SandboxAgent also gets its prompt's MLflow version, from the agent's ConfigMap,
-# as PROMPT_VERSION: a new version is a new template, snapshotted on the new prompt.
+# Apply an agent's YAML from stdin. A SandboxAgent also gets PROMPT_VERSION from its ConfigMap,
+# so a new prompt makes a new template with a fresh golden snapshot.
 #   ./k8s/agents/apply.sh context-agent < k8s/agents/context-agent.yaml
 set -euo pipefail
 

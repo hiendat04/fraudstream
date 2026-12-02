@@ -1,18 +1,13 @@
 #!/usr/bin/env bash
-# Deploys one agent, gated by its eval questions unless AGENT_EVALS=skip. Registers the agent's prompt
-# from git in MLflow under the alias candidate, renders that version into the
-# agent's ConfigMap and applies the agent, waits until kagent runs both (the
-# agent's golden snapshot rebuilt on the new prompt), and
-# asks the agent's eval questions. When they pass, it points production at the
-# candidate and publishes to agentregistry. When anything from the deploy on
-# fails, it renders the production prompt back, applies the agent from
-# ROLLBACK_COMMIT when that commit has it (from git otherwise, so a SandboxAgent
-# takes the production prompt's version), drops the candidate alias and exits 1.
+# Deploy one agent, gated by its eval questions (AGENT_EVALS=skip to skip).
+# Registers the prompt in MLflow as `candidate`, applies the agent, waits for its golden snapshot, runs the evals.
+# Pass: promote to production and publish to agentregistry.
+# Fail: roll back to the production prompt (the agent from ROLLBACK_COMMIT if it has it) and exit 1.
 #   ./cicd/deploy_agent.sh coordinator-agent                                     in Jenkins
 #   MLFLOW_TRACKING_URI=http://localhost:18085 ./cicd/deploy_agent.sh context-agent   by hand
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# --context on every call, not use-context: another script may be writing the kubeconfig at the same time.
+# --context on every call: another script may be rewriting the kubeconfig.
 . k8s/cluster.sh
 kubectl() { command kubectl --context "$CONTEXT" "$@"; }
 prompts() { (cd agents && PYTHONPATH=src MLFLOW_TRACKING_URI=${MLFLOW_TRACKING_URI:-http://localhost:18085} uv run python -m fraudstream_agents.prompts "$@"); }
@@ -30,14 +25,13 @@ config_written() {
     = "$(kubectl -n kagent get configmap "$agent-prompt" -o json | jq -r '.data["system-message"]')" ]
 }
 
-# The template kagent made for this generation of the SandboxAgent, with its golden snapshot taken.
+# The template kagent made for this SandboxAgent generation, with its golden snapshot.
 golden_ready() {
   kubectl -n kagent get actortemplates -l "kagent.dev/sandbox-agent=$agent" -o json |
     jq -e --arg generation "$1" '.items[] | select(.metadata.annotations["kagent.dev/desired-generation"] == $generation and .status.phase == "Ready")' >/dev/null
 }
 
-# Waits until kagent has reconciled the applied agent and its prompt, then for
-# the golden snapshot fresh sessions start from.
+# Wait until kagent has reconciled the agent and its prompt, then for the golden snapshot.
 rolled() {
   local generation
   generation=$(kubectl -n kagent get sandboxagent "$agent" -o jsonpath='{.metadata.generation}') || return 1
@@ -50,7 +44,7 @@ rolled() {
   return 1
 }
 
-# Each step says how it failed: errexit is off inside a function called before ||.
+# errexit is off in a function called before ||, so each step reports its own failure.
 deploy_and_check() {
   echo "==> $agent, running the candidate"
   prompts render "$agent" --alias candidate | kubectl apply -f - >/dev/null || return 1
@@ -70,7 +64,7 @@ rollback() {
   if [ -n "${ROLLBACK_COMMIT:-}" ] && git cat-file -e "$ROLLBACK_COMMIT:k8s/agents/$agent.yaml" 2>/dev/null; then
     git show "$ROLLBACK_COMMIT:k8s/agents/$agent.yaml" | ./k8s/agents/apply.sh "$agent"
   else
-    # The agent as applied, but a SandboxAgent on the production prompt's version.
+    # The agent as applied, but on the production prompt's version.
     ./k8s/agents/apply.sh "$agent" < "k8s/agents/$agent.yaml"
   fi
   rolled || true

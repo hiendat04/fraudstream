@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Checks Vault and everything that reads from it. Each section checks one kind of
-# reader; with no section given, all of them run. Secret values are never printed,
-# only whether they are set and whether two copies hash the same.
+# Check Vault and everything that reads from it, one section per kind of reader (all by default).
+# Never prints a secret, only whether it's set and whether two copies hash the same.
 #   ./infra/vault/check.sh [section]...
 #   ./infra/vault/check.sh server        Vault is up, unsealed, on Raft, over TLS, with an audit log
 #   ./infra/vault/check.sh access        every secret is there, each reader reads its own and is refused the rest
@@ -54,8 +53,7 @@ PATHS=(platform/postgres platform/minio platform/pgvector platform/gateway platf
   mcp/context-agent mcp/risk-agent mcp/mcp-check a2a/coordinator-agent a2a/a2a-check
   agents/substrate-rustfs cloud/postgres)
 
-# Login and read through the API with curl: the token goes in a header from a file
-# descriptor and the body from stdin, so neither shows in a command line.
+# Login and read via curl: token from a file descriptor, body from stdin, so neither shows in a command line.
 login() { curl -s --cacert "$VAULT_CACERT" -X POST --data @- "$VAULT_ADDR/v1/auth/$1/login" | jq -r '.auth.client_token // empty'; }
 read_status() {
   curl -s -o /dev/null -w '%{http_code}' --cacert "$VAULT_CACERT" \
@@ -74,7 +72,7 @@ kubernetes_login() {
 reads() {
   local who=$1 token=$2 path
   shift 2
-  # A refusal only counts after a login: no token is refused too.
+  # A refusal only counts after a login, since no token is refused too.
   expect "$who logs in" yes "${token:+yes}"
   [ -n "$token" ] || return 0
   for path in "$@"; do
@@ -124,14 +122,14 @@ SYNCED=(
   "kubeflow lakehouse-credentials MINIO_ACCESS_KEY platform/minio login"
   "kubeflow lakehouse-credentials MINIO_SECRET_KEY platform/minio password"
 )
-# Scripts that may make a Secret by hand. None: every cluster, GKE too, reads Vault.
+# Scripts that may create a Secret by hand. None: every cluster reads Vault.
 HAND_MADE_ALLOWED=""
 
 hash() { shasum -a 256 | cut -c1-16; }
 secret_hash() { kubectl -n "$1" get secret "$2" -o jsonpath="{.data.$3}" 2>/dev/null | base64 -d | hash; }
 synced_ready() { kubectl -n "$1" get externalsecret "$2" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null; }
-# Each line: <namespace> <Secret> <key> <Vault path> <field> [prefix]. The Secret is
-# synced, and its value is the prefix and the field, compared by hash.
+# Each line: <namespace> <Secret> <key> <Vault path> <field> [prefix].
+# The synced value must hash the same as prefix + field.
 compare_synced() {
   local line
   for line in "$@"; do
@@ -149,7 +147,7 @@ all_ready() {
 
 cluster() {
   echo "==> cluster"
-  # set -- below replaces the arguments, so the flag is kept first.
+  # set -- replaces the arguments, so keep the flag first.
   local mode=${1:-} line hashes=() i=0
   compare_synced "${SYNCED[@]}"
   local hand_made
@@ -215,7 +213,7 @@ card_status() {
 
 keys() {
   echo "==> keys"
-  # set -- below replaces the arguments, so the flag is kept first.
+  # set -- replaces the arguments, so keep the flag first.
   local mode=${1:-} line before forward old new
   compare_synced "${KEYS[@]}"
   for line in "${KEY_HASHES[@]}"; do
@@ -264,8 +262,8 @@ compose() {
 
 JENKINS_CREDENTIALS="minio github gateway"
 
-# The audit log's reads of one path by one AppRole in the last 30 minutes, from
-# the given containers when named (the access check logs in as each AppRole too).
+# The audit log's reads of one path by one AppRole in the last 30 min, from the named containers
+# if given (the access check also logs in as each AppRole).
 audited_reads() {
   local from
   from=$(for container in "${@:3}"; do
@@ -283,9 +281,9 @@ jenkins() {
     "$(docker exec fraudstream-jenkins ls /run/secrets 2>/dev/null | sort | xargs)"
   admin=$(vault kv get -mount=secret -field=admin_password compose/jenkins)
   jar=$(mktemp)
-  # The login reaches curl through its config on stdin, never its command line; the cookie keeps the crumb's session.
+  # The login reaches curl via its config on stdin; the cookie keeps the crumb's session.
   jenkins_api() { printf 'user = "admin:%s"\n' "$admin" | curl -s -K - -b "$jar" -c "$jar" "$@"; }
-  # While Jenkins starts, it answers with an HTML page instead of JSON.
+  # While starting, Jenkins answers with HTML instead of JSON.
   credentials=$(jenkins_api "localhost:18086/credentials/store/system/domain/_/api/json?depth=1" \
     | jq -c '[.credentials[]? | {id, typeName}]' 2>/dev/null || echo null)
   expect "Jenkins' API answers" yes "$([ "$credentials" != null ] && echo yes || echo "no: still starting?")"
@@ -294,7 +292,7 @@ jenkins() {
       "$(jq -r --arg id "$id" 'any(.[]; .id == $id and (.typeName | test("Vault")))' <<<"$credentials" | sed 's/true/yes/;s/false/no/')"
   done
   expect "Jenkins logs in to Vault" yes "$(jq -r 'any(.[]; .id == "vault-approle")' <<<"$credentials" | sed 's/true/yes/;s/false/no/')"
-  # Only deploy builds use the gateway login, so Jenkins is asked to fetch it here, as a build would.
+  # Only deploy builds use the gateway login, so ask Jenkins to fetch it like a build would.
   crumb=$(jenkins_api localhost:18086/crumbIssuer/api/json | jq -r '"\(.crumbRequestField): \(.crumb)"' 2>/dev/null || true)
   fetched=$(jenkins_api -X POST localhost:18086/scriptText -H "$crumb" --data-urlencode 'script=
 def c = com.cloudbees.plugins.credentials.SystemCredentialsProvider.instance.credentials.find { it.id == "gateway" }
@@ -316,8 +314,8 @@ airflow() {
   expect "no password in the scheduler's environment" none "${passwords:-none}"
   reads=$(audited_reads secret/data/platform/postgres airflow fraudstream-airflow-scheduler fraudstream-airflow-api-server)
   expect "the audit log shows Airflow reading the postgres login" yes "$([ "${reads:-0}" -gt 0 ] && echo yes || echo "no reads in the last 30 minutes")"
-  # The last drift run's first task: its rendered environment must show *** for the password.
-  # Every user is an admin here, so the token endpoint hands one out without a login.
+  # The last drift run's first task: its rendered env must show *** for the password.
+  # Everyone is admin here, so the token endpoint needs no login.
   admin=$(curl -s localhost:18081/auth/token | jq -r '.access_token // empty' 2>/dev/null || true)
   [ -n "$admin" ] || admin=$(curl -s -X POST localhost:18081/auth/token -H 'Content-Type: application/json' -d '{}' \
     | jq -r '.access_token // empty' 2>/dev/null || true)
@@ -330,10 +328,10 @@ airflow() {
   expect "a task's rendered GATEWAY_PASSWORD" "***" "${rendered:-no drift run with a rendered env yet}"
 }
 
-# Not named ansible, which would hide the command.
+# Not named ansible, which would shadow the command.
 ansible_lookups() {
   echo "==> ansible"
-  # The playbook reads no secret from Vault itself: the seed runs Postgres as the container's login.
+  # The playbook reads no secret itself: the seed runs Postgres as the container's login.
   expect "the playbook asks Vault for no secret" none \
     "$(git grep -q vault_kv2_get -- infra/ansible && echo some || echo none)"
   expect "the playbook's syntax" passes \
