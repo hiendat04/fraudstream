@@ -395,4 +395,4 @@ fraudstream/
 ```
 
 Generated data is reproducible output. Change the generator or its config and
-regenerate instead of editing partitions by hand.
+regenerate instead of editing partitions manually.
