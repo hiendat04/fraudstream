@@ -1,0 +1,13 @@
+controller:
+  hostPort:
+    enable: false
+  resources:
+    requests:
+      cpu: 50m
+  ingressClass:
+    name: nginx
+    create: true
+    setAsDefaultIngress: true
+  service:
+    type: LoadBalancer
+    externalTrafficPolicy: Local

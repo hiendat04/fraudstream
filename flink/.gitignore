@@ -1,0 +1,6 @@
+.venv/
+lib/*.jar
+lib/**/*.jar
+checkpoints/
+
+!lib/.gitkeep

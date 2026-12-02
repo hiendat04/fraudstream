@@ -1,0 +1,583 @@
+include:
+  - infra/vault/compose.yml
+
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: airflow/Dockerfile
+  image: fraudstream-airflow:local
+  user: "${AIRFLOW_UID:-50000}:0"
+  environment: &airflow-common-environment
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api-server:8080/execution/
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
+    AIRFLOW__CORE__FERNET_KEY: "${AIRFLOW_FERNET_KEY:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@airflow-db/airflow
+    AIRFLOW__API_AUTH__JWT_SECRET: "${AIRFLOW_JWT_SECRET:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+    AIRFLOW__API__SECRET_KEY: "${AIRFLOW_API_SECRET_KEY:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+    AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
+    AIRFLOW__SECRETS__BACKEND: airflow.providers.hashicorp.secrets.vault.VaultBackend
+    AIRFLOW__SECRETS__BACKEND_KWARGS: '{"url": "https://vault:8200", "mount_point": "secret", "connections_path": "platform", "variables_path": null, "config_path": null, "kv_engine_version": 2, "auth_type": "approle", "role_id": "${AIRFLOW_VAULT_ROLE_ID:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}", "secret_id": "${AIRFLOW_VAULT_SECRET_ID:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}", "verify": "/opt/airflow/vault-ca.crt"}'
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+    POSTGRES_DB: "${POSTGRES_DB:-fraudstream}"
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+    FEAST_SPARK_MASTER: "local[4]"
+    FEAST_REPO_PATH: /opt/airflow/project/feature_store/feature_repo
+    # Spark runs in local mode inside the scheduler: one JVM, so the driver memory is all of Spark's.
+    PYSPARK_SUBMIT_ARGS: "--driver-memory 14g pyspark-shell"
+    SPARK_LOCAL_DIRS: /opt/spark-temp
+    FRAUDSTREAM_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    FRAUDSTREAM_WAREHOUSE_URI: "s3a://fraudstream/warehouse"
+    MINIO_ENDPOINT: "http://minio:9000"
+    LAKEFS_ENDPOINT: "http://lakefs:8000"
+    GATEWAY_CA: /opt/airflow/project/local-ca.crt
+    PUSHGATEWAY_URL: https://pushgateway.fraudstream.localhost
+    PIPELINES_URL: https://pipelines.fraudstream.localhost
+    MLFLOW_TRACKING_URI: http://mlflow:5000
+    PGVECTOR_HOST: pgvector
+    PGVECTOR_PORT: "5432"
+    PGVECTOR_DB: llm
+    DATAHUB_GMS_URL: "${DATAHUB_GMS_URL:-http://host.docker.internal:18087}"
+    PYTHONPATH: /opt/airflow/project/src:/opt/airflow/project/monitoring/src:/opt/airflow/include
+  # AIRFLOW_PROJECT_DIR set: Airflow runs the tree Jenkins deploys, not this checkout.
+  volumes:
+    - ${AIRFLOW_PROJECT_DIR:-.}/:/opt/airflow/project
+    - ${AIRFLOW_PROJECT_DIR:-.}/airflow/dags:/opt/airflow/dags:ro
+    - ${AIRFLOW_PROJECT_DIR:-.}/airflow/include:/opt/airflow/include:ro
+    - ${AIRFLOW_PROJECT_DIR:-.}/airflow/config:/opt/airflow/config:ro
+    - ${AIRFLOW_PROJECT_DIR:-.}/airflow/scripts:/opt/airflow/scripts:ro
+    - ./airflow/logs:/opt/airflow/logs
+    - ./infra/vault/tls/ca.crt:/opt/airflow/vault-ca.crt:ro
+    - spark-temp:/opt/spark-temp
+  extra_hosts:
+    - "pushgateway.fraudstream.localhost:host-gateway"
+    - "pipelines.fraudstream.localhost:host-gateway"
+  depends_on:
+    airflow-db:
+      condition: service_healthy
+  profiles: ["orchestration"]
+
+services:
+  kafka:
+    image: confluentinc/cp-kafka:7.7.1
+    container_name: fraudstream-kafka
+    ports:
+      - "9093:9093"
+    environment:
+      CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:29093"
+      KAFKA_LISTENERS: "INTERNAL://kafka:29092,EXTERNAL://0.0.0.0:9093,CONTROLLER://kafka:29093"
+      KAFKA_ADVERTISED_LISTENERS: "INTERNAL://kafka:29092,EXTERNAL://localhost:9093"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "INTERNAL"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_NUM_PARTITIONS: 24
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_HEAP_OPTS: "-Xms512m -Xmx512m"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics --bootstrap-server localhost:9093 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+
+  kafka-topic-init:
+    image: confluentinc/cp-kafka:7.7.1
+    container_name: fraudstream-kafka-topic-init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        kafka-topics --bootstrap-server kafka:29092 \
+          --create \
+          --if-not-exists \
+          --topic financial_transactions \
+          --partitions 24 \
+          --replication-factor 1 \
+          --config retention.ms=604800000 \
+          --config cleanup.policy=delete
+
+        kafka-topics --bootstrap-server kafka:29092 \
+          --describe \
+          --topic financial_transactions
+
+        for topic in \
+          financial_transactions_clean \
+          financial_transactions_invalid \
+          financial_transactions_duplicate \
+          financial_transactions_late \
+          fraud_features_customer_5m \
+          fraud_features_merchant_5m \
+          fraud_alerts
+        do
+          kafka-topics --bootstrap-server kafka:29092 \
+            --create \
+            --if-not-exists \
+            --topic "$$topic" \
+            --partitions 24 \
+            --replication-factor 1 \
+            --config retention.ms=604800000 \
+            --config cleanup.policy=delete \
+            --config message.timestamp.type=LogAppendTime
+
+          kafka-configs --bootstrap-server kafka:29092 \
+            --alter \
+            --entity-type topics \
+            --entity-name "$$topic" \
+            --add-config message.timestamp.type=LogAppendTime
+        done
+
+        kafka-topics --bootstrap-server kafka:29092 --list
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.2
+    container_name: fraudstream-kafka-ui
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "${KAFKA_UI_PORT:-18080}:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: "fraudstream-local"
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: "kafka:29092"
+      DYNAMIC_CONFIG_ENABLED: "false"
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: fraudstream-postgres
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:-fraudstream}"
+      POSTGRES_USER: "${POSTGRES_USER:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?run . infra/vault/env.sh to setup environment variables before running any docker compose command} -d ${POSTGRES_DB:-fraudstream}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  postgres-schema-init:
+    image: postgres:16-alpine
+    container_name: fraudstream-postgres-schema-init
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:-fraudstream}"
+      POSTGRES_USER: "${POSTGRES_USER:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+      PGPASSWORD: "${POSTGRES_PASSWORD:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+    volumes:
+      - ./infra/postgres/init/001_create_fraudstream_schema.sql:/schema/001_create_fraudstream_schema.sql:ro
+      - ./infra/postgres/init/002_create_mlflow_database.sql:/schema/002_create_mlflow_database.sql:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for file in /schema/*.sql; do
+          psql \
+            --host postgres \
+            --username "${POSTGRES_USER:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}" \
+            --dbname "${POSTGRES_DB:-fraudstream}" \
+            --set ON_ERROR_STOP=1 \
+            --file "$$file"
+        done
+
+  minio:
+    # Docker Hub no longer serves MinIO's own images. This is the same server and mc
+    # build; run as root without Bitnami's start scripts, it behaves like the official one.
+    image: bitnamilegacy/minio:2025.4.8
+    container_name: fraudstream-minio
+    user: "0"
+    entrypoint: ["minio"]
+    command: server /data --console-address ":9001"
+    ports:
+      - "${MINIO_API_PORT:-19000}:9000"
+      - "${MINIO_CONSOLE_PORT:-19001}:9001"
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  minio-bucket-init:
+    # The server's image, which carries mc too.
+    image: bitnamilegacy/minio:2025.4.8
+    container_name: fraudstream-minio-bucket-init
+    user: "0"
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        mc alias set local http://minio:9000 "${MINIO_ROOT_USER:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}" "${MINIO_ROOT_PASSWORD:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+        mc mb --ignore-existing local/fraudstream
+        mc mb --ignore-existing local/lakefs
+
+  lakefs:
+    image: treeverse/lakefs:1.88.0
+    container_name: fraudstream-lakefs
+    depends_on:
+      minio-bucket-init:
+        condition: service_completed_successfully
+    ports:
+      - "${LAKEFS_PORT:-18000}:8000"
+    environment:
+      # The local key-value store is the only one that creates the first admin at start-up.
+      LAKEFS_DATABASE_TYPE: local
+      LAKEFS_DATABASE_LOCAL_PATH: /home/lakefs/metadata
+      LAKEFS_AUTH_ENCRYPT_SECRET_KEY: "${LAKEFS_ENCRYPT_KEY:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+      LAKEFS_BLOCKSTORE_TYPE: s3
+      LAKEFS_BLOCKSTORE_S3_ENDPOINT: http://minio:9000
+      LAKEFS_BLOCKSTORE_S3_FORCE_PATH_STYLE: "true"
+      LAKEFS_BLOCKSTORE_S3_REGION: us-east-1
+      LAKEFS_BLOCKSTORE_S3_CREDENTIALS_ACCESS_KEY_ID: "${MINIO_ROOT_USER:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+      LAKEFS_BLOCKSTORE_S3_CREDENTIALS_SECRET_ACCESS_KEY: "${MINIO_ROOT_PASSWORD:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+      LAKEFS_INSTALLATION_USER_NAME: admin
+      LAKEFS_INSTALLATION_ACCESS_KEY_ID: "${LAKEFS_ACCESS_KEY:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+      LAKEFS_INSTALLATION_SECRET_ACCESS_KEY: "${LAKEFS_SECRET_KEY:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+    volumes:
+      # Mounted on the lakefs user's home, which the image already gives that user, so the volume is theirs too.
+      - lakefs-data:/home/lakefs
+
+  mlflow:
+    build:
+      context: ./infra/mlflow
+    image: fraudstream-mlflow:3.16.0
+    container_name: fraudstream-mlflow
+    depends_on:
+      postgres:
+        condition: service_healthy
+      postgres-schema-init:
+        condition: service_completed_successfully
+      minio:
+        condition: service_healthy
+    ports:
+      - "${MLFLOW_PORT:-18085}:5000"
+    environment:
+      MLFLOW_S3_ENDPOINT_URL: "http://minio:9000"
+      AWS_ACCESS_KEY_ID: "${MINIO_ROOT_USER:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+      AWS_SECRET_ACCESS_KEY: "${MINIO_ROOT_PASSWORD:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+      MLFLOW_SERVER_ALLOWED_HOSTS: "mlflow:5000,localhost,localhost:${MLFLOW_PORT:-18085},127.0.0.1"
+    command:
+      - mlflow
+      - server
+      - --host=0.0.0.0
+      - --port=5000
+      - --backend-store-uri=postgresql+psycopg2://${POSTGRES_USER:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}:${POSTGRES_PASSWORD:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}@postgres:5432/mlflow
+      - --artifacts-destination=s3://fraudstream/mlflow
+      - --serve-artifacts
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:5000/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  trino:
+    image: trinodb/trino:483
+    container_name: fraudstream-trino
+    # Host port defaults to 18082, not Trino's usual 8080: see the minio
+    # service's port comment above -- 8080 is another common squat target.
+    ports:
+      - "${TRINO_PORT:-18082}:8080"
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+      MINIO_ACCESS_KEY: "${MINIO_ROOT_USER:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+      MINIO_SECRET_KEY: "${MINIO_ROOT_PASSWORD:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+    volumes:
+      - ./infra/trino/catalog:/etc/trino/catalog:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+
+  redis:
+    # Feast 0.66 requires redis<8 on the client side; the 7.x server matches it.
+    image: redis:7-alpine
+    container_name: fraudstream-redis
+    command: ["redis-server", "--save", "60", "1", "--loglevel", "warning"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  redisinsight:
+    # Browser UI for inspecting the Feast online store, the counterpart to
+    # MinIO's console for the offline store. Nothing depends on it; it is a
+    # read-only inspection tool.
+    image: redis/redisinsight:2.70
+    container_name: fraudstream-redisinsight
+    # Host port continues the 1808x convention used by kafka-ui/airflow/trino
+    # above; 5540 is RedisInsight's own port inside the container.
+    ports:
+      - "${REDISINSIGHT_PORT:-18084}:5540"
+    volumes:
+      - redisinsight-data:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    profiles: ["feature-store"]
+
+  pgvector:
+    image: pgvector/pgvector:0.8.7-pg16
+    container_name: fraudstream-pgvector
+    ports:
+      - "${PGVECTOR_HOST_PORT:-5433}:5432"
+    environment:
+      POSTGRES_DB: llm
+      POSTGRES_USER: "${PGVECTOR_USER:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+      POSTGRES_PASSWORD: "${PGVECTOR_PASSWORD:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+    volumes:
+      - pgvector-data:/var/lib/postgresql/data
+      - ./infra/pgvector/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PGVECTOR_USER:?run . infra/vault/env.sh to setup environment variables before running any docker compose command} -d llm"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  memgraph:
+    # Customers, payments, devices and IPs as a graph, for the ring features.
+    image: memgraph/memgraph:3.14.0
+    container_name: fraudstream-memgraph
+    command:
+      - --memory-limit=1024
+      - --storage-snapshot-on-exit=true
+      - --data-recovery-on-startup=true
+      - --query-modules-directory=/usr/lib/memgraph/query_modules,/opt/fraudstream/graph
+    ports:
+      - "${MEMGRAPH_PORT:-7687}:7687"
+    volumes:
+      - memgraph-data:/var/lib/memgraph
+      - ./src/fraudstream/graph/payments_transform.py:/opt/fraudstream/graph/payments_transform.py:ro
+    healthcheck:
+      test: ["CMD-SHELL", "echo 'RETURN 1;' | mgconsole"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  memgraph-stream-init:
+    image: memgraph/memgraph:3.14.0
+    container_name: fraudstream-memgraph-stream-init
+    depends_on:
+      memgraph:
+        condition: service_healthy
+      kafka-topic-init:
+        condition: service_completed_successfully
+    entrypoint: ["/bin/sh", "/opt/fraudstream/init.sh"]
+    volumes:
+      - ./infra/memgraph/init.sh:/opt/fraudstream/init.sh:ro
+    restart: "no"
+
+  memgraph-lab:
+    # Browser UI for the graph: Cypher results drawn as nodes and edges.
+    image: memgraph/lab:3.14.1
+    container_name: fraudstream-memgraph-lab
+    ports:
+      - "${MEMGRAPH_LAB_PORT:-18088}:3000"
+    environment:
+      QUICK_CONNECT_MG_HOST: memgraph
+      QUICK_CONNECT_MG_PORT: "7687"
+    depends_on:
+      memgraph:
+        condition: service_healthy
+
+  feast-stream-push:
+    build:
+      context: .
+      dockerfile: feature_store/Dockerfile
+    container_name: fraudstream-feast-stream-push
+    depends_on:
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    environment:
+      FRAUDSTREAM_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      FRAUDSTREAM_WAREHOUSE_URI: "s3a://fraudstream/warehouse"
+      FEAST_SPARK_MASTER: "local[2]"
+
+      FEAST_PUSH_BATCH_SIZE: "${FEAST_PUSH_BATCH_SIZE:-10000}"
+      FEAST_PUSH_FLUSH_SECONDS: "${FEAST_PUSH_FLUSH_SECONDS:-30}"
+      MINIO_ENDPOINT: "http://minio:9000"
+      MINIO_ACCESS_KEY: "${MINIO_ROOT_USER:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+      MINIO_SECRET_KEY: "${MINIO_ROOT_PASSWORD:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: "${POSTGRES_DB:-fraudstream}"
+      POSTGRES_USER: "${POSTGRES_USER:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run . infra/vault/env.sh to setup environment variables before running any docker compose command}"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    volumes:
+      - ${AIRFLOW_PROJECT_DIR:-.}/:/opt/fraudstream
+    profiles: ["feature-store"]
+
+  airflow-db:
+    image: postgres:16-alpine
+    container_name: fraudstream-airflow-db
+    environment:
+      POSTGRES_DB: airflow
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+    volumes:
+      - airflow-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airflow -d airflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    profiles: ["orchestration"]
+
+  airflow-init:
+    <<: *airflow-common
+    container_name: fraudstream-airflow-init
+    command: ["bash", "/opt/airflow/scripts/initialize.sh"]
+
+  airflow-scheduler:
+    <<: *airflow-common
+    container_name: fraudstream-airflow-scheduler
+    command: scheduler
+    # The Spark UI of whichever job is running; jobs turn it on with --retain-ui SECONDS.
+    ports:
+      - "127.0.0.1:4040:4040"
+    depends_on:
+      airflow-db:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+      airflow-api-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "airflow jobs check --job-type SchedulerJob --local"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  airflow-dag-processor:
+    <<: *airflow-common
+    container_name: fraudstream-airflow-dag-processor
+    command: dag-processor
+    depends_on:
+      airflow-db:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+      airflow-api-server:
+        condition: service_healthy
+
+  airflow-api-server:
+    <<: *airflow-common
+    container_name: fraudstream-airflow-api-server
+    command: api-server
+    ports:
+      - "${AIRFLOW_UI_PORT:-18081}:8080"
+    depends_on:
+      airflow-db:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail http://localhost:8080/api/v2/monitor/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  jenkins:
+    build:
+      context: cicd/jenkins
+    container_name: fraudstream-jenkins
+    user: root
+    restart: unless-stopped
+    environment:
+      KUBECONFIG: /var/jenkins_home/.kube/config
+      HOME: /var/jenkins_home
+    secrets:
+      - JENKINS_ADMIN_PASSWORD
+      - VAULT_ROLE_ID
+      - VAULT_SECRET_ID
+    ports:
+      - "${JENKINS_PORT:-18086}:8080"
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      - ./cicd/jenkins/jenkins.yaml:/var/jenkins_home/casc/jenkins.yaml:ro
+      - ./infra/vault/tls/ca.crt:/run/vault-ca.crt:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${AIRFLOW_PROJECT_DIR:-.}:/deploy
+    networks:
+      - default
+      - kind
+    profiles: ["ci"]
+
+# Files under /run/secrets, so Jenkins can read them at start-up without every
+# build inheriting them as environment variables. Only its Vault login: its
+# credentials are read from Vault when a build uses them.
+secrets:
+  JENKINS_ADMIN_PASSWORD:
+    environment: JENKINS_ADMIN_PASSWORD
+  VAULT_ROLE_ID:
+    environment: VAULT_ROLE_ID
+  VAULT_SECRET_ID:
+    environment: VAULT_SECRET_ID
+
+networks:
+  default:
+  kind:
+    external: true
+
+volumes:
+  kafka-data:
+  postgres-data:
+  minio-data:
+  lakefs-data:
+  spark-temp:
+  airflow-db-data:
+  redis-data:
+  pgvector-data:
+  memgraph-data:
+  redisinsight-data:
+  jenkins-home:

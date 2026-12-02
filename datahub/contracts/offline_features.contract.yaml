@@ -1,0 +1,28 @@
+contractFormat: fraudstream-data-contract/v1
+metadata:
+  id: fraudstream.offline-features
+  version: 1.0.0
+  status: active
+  owner: fraudstream-data-platform
+  pipeline: fraudstream_offline_features
+datasets:
+  - name: fraudstream.gold.feat_customer_rolling
+    grain: one row per customer and event timestamp
+    requiredFields: [customer_key, customer_id, event_timestamp, feature_date, txn_count_7d, txn_count_30d]
+  - name: fraudstream.gold.feat_customer_total_orders_90d
+    grain: one row per customer and event timestamp
+    requiredFields: [customer_key, customer_id, event_timestamp, total_orders_90d, feature_window_end_ts]
+  - name: fraudstream.gold.feat_merchant_risk_rolling
+    grain: one row per merchant and feature_date
+    requiredFields: [merchant_key, merchant_dim_id, event_timestamp, feature_date, merchant_txn_count_1d, merchant_prior_fraud_rate_30d]
+qualityRules:
+  - id: feature-source-matches-gold
+    target: fraudstream.gold.feat_merchant_risk_rolling
+    description: Features must be built from every validated Gold transaction.
+    evaluator: feature_source_matches_gold
+    severity: HIGH
+  - id: feature-table-completeness
+    target: fraudstream.gold.feat_customer_rolling
+    description: Every offline feature table must exist and contain rows.
+    evaluator: feature_table_completeness
+    severity: HIGH

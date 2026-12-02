@@ -1,0 +1,2 @@
+seed_local_dir: "{{ playbook_dir }}/.seed"
+seed_remote_dir: "{{ fraudstream_dir }}/seed"

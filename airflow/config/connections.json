@@ -1,0 +1,10 @@
+{
+  "fraudstream_kafka": {
+    "conn_type": "generic",
+    "host": "kafka",
+    "port": 29092,
+    "extra": {
+      "bootstrap_servers": "${FRAUDSTREAM_KAFKA_BOOTSTRAP_SERVERS}"
+    }
+  }
+}
