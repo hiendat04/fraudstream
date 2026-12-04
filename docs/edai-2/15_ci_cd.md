@@ -68,6 +68,12 @@ To check it, push a commit and open the webhook's **Recent Deliveries**: the del
 show a 200, and Jenkins should build the branch within a minute. A delivery with a wrong
 secret is refused.
 
+![GitHub's deliveries to Jenkins: the first ping and an opened pull request, both accepted](../../images/ci_cd/19-github-webhook-deliveries.png)
+
+![Jenkins builds the pull request as its own job, tests only](../../images/ci_cd/20-jenkins-pull-request-built.png)
+
+![The pull request's checks: Jenkins' build of the merge passed](../../images/ci_cd/21-github-pull-request-checks.png)
+
 ## How the pipeline decides
 
 | Rule | How | Where |
