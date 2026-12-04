@@ -142,8 +142,9 @@ The warm numbers come from atelet's `Restore` calls, which a PodMonitor scrapes
 
 - **KEDA can't scale the pool.** An HPA needs its target's pod selector, and Substrate
   0.0.9's WorkerPool has none, so the pool is a fixed three workers.
-- **Nothing is ever deleted.** Every conversation's actor and every old golden snapshot
-  stays in Valkey and RustFS; kagent 0.10.3 has no setting to clean them up.
+- **Old actors pile up.** Old golden snapshots and most finished conversations stay in
+  Valkey and RustFS. kagent deletes some actors itself, but 0.10.3 has no setting to clean
+  them up.
 - **A coordinator question holds two workers.** Its own actor waits on its worker while
   the specialist's actor answers on another. Two questions at once can leave a specialist
   call with no free worker, and the coordinator doesn't ask again.

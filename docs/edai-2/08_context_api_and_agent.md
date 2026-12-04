@@ -104,6 +104,17 @@ with HTTPS, a login and a rate limit ([`apis/context-api.yaml:25`](../../k8s/api
 
 ![The context API over HTTPS](../../images/mcp/01-context-api-https.png)
 
+Each web API scales itself with KEDA on CPU: one more pod once its pods average 60% of
+their CPU request, one fewer after 2 minutes below it
+([`fraudstream-api/values.yaml:53`](../../k8s/charts/fraudstream-api/values.yaml#L53)).
+The inference API goes from 1 to 3 pods, the context API and drift detection from 1 to 2
+([`apis/context-api.yaml:27`](../../k8s/apis/context-api.yaml#L27),
+[`apis/drift-detection.yaml:17`](../../k8s/apis/drift-detection.yaml#L17)).
+
+![The web APIs' ScaledObjects on GKE: KEDA on CPU, ready and active](../../images/mcp/06-api-scaledobjects.png)
+
+![Their autoscalers at rest: one pod each, below the 60% CPU target](../../images/mcp/07-api-autoscalers.png)
+
 Its load test is in [14_validation_and_verification.md](14_validation_and_verification.md#load-testing-the-web-api).
 
 ## The MCP server, deployed with Helm
@@ -144,6 +155,15 @@ helm upgrade --install fraud-context k8s/charts/fraudstream-api -n mcp -f k8s/mc
 | Automatic fallback | `--rollback-on-failure`: a release whose pods never become ready within 3 minutes is rolled back to the last good one | [`mcp/install.sh:20`](../../k8s/mcp/install.sh#L20) |
 | Replicas | 2, up to 3, scaled by KEDA on CPU | [`mcp/fraud-context.yaml:13`](../../k8s/mcp/fraud-context.yaml#L13), [`fraudstream-api/templates/scaledobject.yaml:1`](../../k8s/charts/fraudstream-api/templates/scaledobject.yaml#L1) |
 | Hardened pod | non-root, read-only root filesystem, every capability dropped | [`fraudstream-api/templates/deployment.yaml:26`](../../k8s/charts/fraudstream-api/templates/deployment.yaml#L26) |
+
+Both MCP servers, `fraud-context` and `fraud-risk`, scale the same way from 2 to 3 pods
+([`mcp/fraud-risk.yaml:14`](../../k8s/mcp/fraud-risk.yaml#L14)). Each tool call runs in a
+server pod, so more agent conversations mean more calls; the floor of 2 keeps the tools
+answering while one pod restarts or rolls.
+
+![The MCP servers' ScaledObjects on GKE: KEDA on CPU, 2 to 3 pods](../../images/mcp/08-mcp-scaledobjects.png)
+
+![Their autoscalers at rest: two pods each, the floor](../../images/mcp/09-mcp-autoscalers.png)
 
 `./k8s/mcp/check.sh --loop 150` calls a tool every 0.6 s while both servers roll to a new
 image. 196 calls, none failed:

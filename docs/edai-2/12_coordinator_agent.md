@@ -70,6 +70,24 @@ seconds from the coordinator's golden snapshot onto one of the three shared work
 - **More workers add availability, not speed:** the model answers one request at a time,
   and a coordinator question waits for two or three answers in turn.
 
+**What scales is conversations, not pods.** Three questions in a row on GKE, one at a time
+since two coordinator questions at once need four workers:
+
+```bash
+./k8s/agents/check.sh --load 3 --concurrency 1 --agent coordinator-agent
+```
+
+While a question is answered, two actors run on two of the three workers: the
+coordinator's, and the risk agent's that it asked.
+
+![Mid-question: 2 actors running on 2 of the 3 workers, the coordinator's and the risk agent's](../../images/agent_fleet/05-coordinator-answering.png)
+
+When the answer is done, both actors are suspended and their workers freed, and the next
+question gets two new actors. After three questions there are three more coordinator
+conversations and three more risk-agent sessions, all suspended, on the same three workers.
+
+![After three questions: 11 actors, all suspended (the 4 golden snapshots, 3 coordinator conversations, 4 risk-agent sessions, one from an earlier question), 3 idle workers](../../images/agent_fleet/06-coordinator-after-three-questions.png)
+
 ## Behind the A2A gateway
 
 The gateway routes the coordinator's sandbox path, `/api/a2a-sandboxes/kagent/coordinator-agent`,
