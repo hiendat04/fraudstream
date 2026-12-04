@@ -39,6 +39,20 @@ Every route uses the same annotations, for example Grafana's:
 | Basic auth | `nginx.org/basic-auth-secret: gateway-htpasswd` | none of these UIs has a login of its own here | [`observability/ingress.yaml:9`](../../k8s/observability/ingress.yaml#L9) |
 | Rate limit | `limit-req-rate`, `limit-req-burst`, answered with 429 | one client can't flood a service, and guessing passwords is limited too | [`observability/ingress.yaml:11`](../../k8s/observability/ingress.yaml#L11) |
 
+NGINX checks the rate limit before the password. A burst at the context API with no
+password shows it: the requests over the limit get 429, the rest 401. NGINX's access log
+reaches Kibana, which shows the refused ones:
+
+```bash
+. k8s/gke/env.sh && . cicd/gateway.sh
+{ for i in $(seq 600); do
+    curl -s -o /dev/null -w '%{http_code}\n' --connect-to "::$gateway_address:" \
+      --cacert "$gateway_ca" "https://context.$DOMAIN/livez" &
+  done; wait; } | sort | uniq -c
+```
+
+![Kibana, NGINX's access log: 57 requests to the context API refused with 429 in one burst](../../images/gateway/07-rate-limit-kibana.png)
+
 The password file `gateway-htpasswd` is synced from Vault into each namespace by External
 Secrets; the plain password is in Vault only ([20_security.md](20_security.md)).
 
