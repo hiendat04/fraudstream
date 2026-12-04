@@ -1,7 +1,7 @@
 # Security: Centralized Secrets in HashiCorp Vault
 
 Every password, key and token in the platform lives in one HashiCorp Vault, and nothing
-else keeps a copy written by hand: the stores' passwords, the gateway login, every LLM, MCP
+else keeps a copy written manually: the stores' passwords, the gateway login, every LLM, MCP
 and A2A key, CI's GitHub token and the cloud's database password. Every reader has its own
 login and may read only its own entries, and Vault's audit log records every read. The
 repository and `.env` hold no secret.
@@ -24,7 +24,7 @@ flowchart LR
     V -- "Kubernetes login<br/>per namespace" --> E
     E -- "syncs every minute" --> KS[("Kubernetes Secrets<br/>llm · mcp · kagent · apis<br/>observability · agentregistry · ate-system")]
     P -- "env.sh" --> DC[("Docker Compose<br/>stores")]
-    P -- "Ansible lookup" --> VM[("stores VM")]
+    P -- "Ansible lookup" --> VM[("VM")]
 
     classDef key fill:#1d4ed8,stroke:#1e3a8a,stroke-width:2px,color:#ffffff
     class V key
@@ -43,7 +43,7 @@ turns on the audit log at start ([`vault/init.sh:26`](../../infra/vault/init.sh#
 |---|---|
 | `platform/postgres`, `platform/minio`, `platform/pgvector`, `platform/gateway` | Compose, Airflow, Jenkins and the namespaces that use them |
 | `platform/gateway-htpasswd` | every namespace behind the NGINX gateway |
-| `ci/github` | Jenkins |
+| `ci/github`, `ci/github-webhook` | Jenkins |
 | `llm/<consumer>` | `llm`, and `kagent` for the agents' own key |
 | `mcp/<consumer>`, `a2a/<consumer>` | `mcp`, `kagent` |
 | `agents/substrate-rustfs` | `ate-system` |
@@ -126,8 +126,12 @@ the old one, with nothing redeployed.
 - **RustFS's keys reach Substrate's chart as `--set` values**
   ([`agents/substrate.sh:32`](../../k8s/agents/substrate.sh#L32)): the 0.0.9 chart takes them
   no other way, so they sit in its pod spec in plain text.
-- **On GKE, Vault is the platform VM's**, restored from a laptop snapshot. A key made later
-  on one Vault isn't on the other until the next snapshot.
+- **On GKE, Vault is the platform VM's**, restored from a local snapshot. `session.sh up` and
+  `resume` then run [`vault/to-cloud.sh`](../../infra/vault/to-cloud.sh), which writes every
+  policy and copies each secret made locally since, over an SSH tunnel. It never overwrites,
+  so a key made on the VM isn't copied back to the local. A local login made after the
+  snapshot is unknown to the VM's Vault, so Ansible and `gke/up.sh` make a short-lived
+  operator token there with the snapshot's root token; a session never stops for a password.
 
 The whole setup, with start-up and checks, is in [`infra/vault/`](../../infra/vault/).
 

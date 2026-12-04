@@ -9,3 +9,7 @@ path "secret/data/platform/gateway" {
 path "secret/data/ci/github" {
   capabilities = ["read"]
 }
+
+path "secret/data/ci/github-webhook" {
+  capabilities = ["read"]
+}

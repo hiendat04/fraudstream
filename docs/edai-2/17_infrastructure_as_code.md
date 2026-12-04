@@ -138,15 +138,15 @@ VM's address from Terraform's outputs. From these it sets the domain, `<gateway 
 1. **A tunnel to the VM's Vault** ([`gke/up.sh:13`](../../k8s/gke/up.sh#L13)), so the cluster's
    keys go into the Vault the cluster reads.
 2. **The VM's stores, under the names pods use**
-   ([`gke/up.sh:27`](../../k8s/gke/up.sh#L27)). [`k8s/gke/vm_services.sh`](../../k8s/gke/vm_services.sh)
+   ([`gke/up.sh:26`](../../k8s/gke/up.sh#L26)). [`k8s/gke/vm_services.sh`](../../k8s/gke/vm_services.sh)
    gives each store a Service without a selector, plus an EndpointSlice pointing at the VM's IP.
    A pod still connects to `postgres:5432` or `mlflow:5000`, as it does on kind
    ([`gke/vm_services.sh:20`](../../k8s/gke/vm_services.sh#L20)).
 3. **The platform**: cert-manager, External Secrets, KEDA, Knative, Kourier, KServe and NGINX
    ([`k8s/bootstrap.sh`](../../k8s/bootstrap.sh)), then observability and the LLMs
-   ([`gke/up.sh:34`](../../k8s/gke/up.sh#L34)).
-4. **The VM's UIs behind the gateway** ([`gke/up.sh:38`](../../k8s/gke/up.sh#L38)).
-5. **The agent platform** ([`gke/up.sh:46`](../../k8s/gke/up.sh#L46)). Jenkins's first
+   ([`gke/up.sh:33`](../../k8s/gke/up.sh#L33)).
+4. **The VM's UIs behind the gateway** ([`gke/up.sh:37`](../../k8s/gke/up.sh#L37)).
+5. **The agent platform** ([`gke/up.sh:43`](../../k8s/gke/up.sh#L43)). Jenkins's first
    `DEPLOY_ALL` build then deploys the APIs, the MCP servers and the agents.
 
 The cluster has two nodes with 4 vCPU between them for about 100 pods. So on GKE,
@@ -233,11 +233,11 @@ afterwards.
 
 | Command | Does | Code |
 |---|---|---|
-| `up` | every stack, then Ansible, then the GKE install, then a fresh token for Jenkins | [`infra/session.sh:27`](../../infra/session.sh#L27) |
-| `pause` | releases the load balancer, empties the nodes and sets the pool to 0, stops the VM. Keeps the disks and the IP | [`infra/session.sh:50`](../../infra/session.sh#L50) |
-| `resume` | starts the VM, reads its new IP, runs Ansible again, brings the nodes back and runs the GKE install again | [`infra/session.sh:62`](../../infra/session.sh#L62) |
-| `down` | destroys the VM, the cluster, the disks GKE's volumes leave, GKE's leftover firewall rules, then the network and its IP | [`infra/session.sh:79`](../../infra/session.sh#L79) |
-| `leftovers` | lists anything still billing by the hour, and fails if it finds any | [`infra/session.sh:100`](../../infra/session.sh#L100) |
+| `up` | every stack, then Ansible, then the VM's Vault brought up to date, then the GKE install, then a fresh token for Jenkins | [`infra/session.sh:28`](../../infra/session.sh#L28) |
+| `pause` | releases the load balancer, empties the nodes and sets the pool to 0, stops the VM. Keeps the disks and the IP | [`infra/session.sh:53`](../../infra/session.sh#L53) |
+| `resume` | starts the VM, reads its new IP, runs Ansible again, brings the VM's Vault up to date, brings the nodes back and runs the GKE install again | [`infra/session.sh:65`](../../infra/session.sh#L65) |
+| `down` | destroys the VM, the cluster, the disks GKE's volumes leave, GKE's leftover firewall rules, then the network and its IP | [`infra/session.sh:82`](../../infra/session.sh#L82) |
+| `leftovers` | lists anything still billing by the hour, and fails if it finds any | [`infra/session.sh:103`](../../infra/session.sh#L103) |
 
 A pause is Terraform too, not a manual change. One variable takes the pool to 0 nodes and stops
 the VM ([`dev/gke/main.tf:20`](../../infra/terraform/envs/dev/gke/main.tf#L20),
@@ -251,6 +251,13 @@ it brings both back.
 ./infra/session.sh down        # everything but the registry, the state bucket and the budget
 ```
 
+A change to a running session needs neither `down` nor `up`:
+
+```bash
+cd infra/ansible && ansible-playbook site.yml   # the code at HEAD to the VM; only changed containers restart
+./infra/vault/to-cloud.sh                       # new policies and secrets to the VM's Vault
+```
+
 ## Where things are
 
 | What | Where |
@@ -261,6 +268,7 @@ it brings both back.
 | Ansible playbook, roles, inventory | [`infra/ansible/`](../../infra/ansible/) |
 | The VM's changes to the Compose stack | [`docker-compose.cloud.yml`](../../docker-compose.cloud.yml) |
 | The GKE install | [`k8s/gke/up.sh`](../../k8s/gke/up.sh) |
+| The local Vault's changes to the VM's | [`infra/vault/to-cloud.sh`](../../infra/vault/to-cloud.sh) |
 | The VM's stores and UIs, by name, in the cluster | [`k8s/gke/vm_services.sh`](../../k8s/gke/vm_services.sh) |
 | The VM's UIs behind the gateway | [`k8s/gke/vm-ingress.yaml`](../../k8s/gke/vm-ingress.yaml) |
 | One command per session | [`infra/session.sh`](../../infra/session.sh) |

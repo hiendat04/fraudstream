@@ -31,7 +31,7 @@ pipeline {
     TAG = "${env.GIT_COMMIT.take(7)}"
     UV_CACHE_DIR = '/var/jenkins_home/uv-cache'
     PYSPARK_SUBMIT_ARGS = '--conf spark.jars.ivy=/var/jenkins_home/.ivy2.5.2 pyspark-shell'
-    DEPLOY_BRANCH = 'feature/e2e-fraudstream-platform'
+    DEPLOY_BRANCH = 'main'
   }
 
   stages {

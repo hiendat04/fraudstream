@@ -29,12 +29,14 @@ up() {
   preflight
   for stack in network registry gke platform-vm; do "$tf" "$stack" apply -auto-approve -input=false; done
   (cd infra/ansible && ansible-galaxy collection install -r requirements.yml >/dev/null && no_proxy='*' ansible-playbook site.yml)
+  ./infra/vault/to-cloud.sh
   ./k8s/gke/up.sh
   # A new cluster has a new CA and token, which Jenkins on the VM deploys with.
   FRAUDSTREAM_CLUSTER=gke ./cicd/jenkins/kubeconfig.sh
   kubectl config use-context kind-fraudstream >/dev/null 2>&1 || true
   gateway_ip=$("$tf" network output -raw gateway_ip)
   echo "up: https://inference.$gateway_ip.sslip.io and https://drift-detection.$gateway_ip.sslip.io"
+  echo "point the GitHub webhook at https://jenkins.$gateway_ip.sslip.io/github-webhook/"
 }
 
 # NGINX's load balancer bills by the hour even with no nodes behind it.
@@ -66,6 +68,7 @@ resume() {
   "$tf" platform-vm apply -refresh-only -auto-approve -input=false
   # Unseal the VM's Vault (a restart seals it) and start the platform.
   (cd infra/ansible && no_proxy='*' ansible-playbook site.yml)
+  ./infra/vault/to-cloud.sh
   "$tf" gke apply -auto-approve -input=false
   . k8s/gke/env.sh
   for _ in $(seq 60); do [ "$(kubectl get nodes -o name | wc -l)" -ge 2 ] && break; sleep 10; done

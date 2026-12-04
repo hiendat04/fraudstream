@@ -2,6 +2,7 @@ configuration-as-code
 job-dsl
 workflow-aggregator
 git
+github-branch-source
 credentials-binding
 timestamper
 ws-cleanup

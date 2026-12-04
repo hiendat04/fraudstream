@@ -21,7 +21,6 @@ fi
 
 VAULT_TOKEN=$(jq -r .root_token "$init_file")
 export VAULT_TOKEN
-# Each step only if missing, so the next run finishes a half-done one.
 vault audit list -format=json | jq -e '."file/"' >/dev/null || vault audit enable file file_path=stdout >/dev/null
 vault secrets list -format=json | jq -e '."secret/"' >/dev/null || vault secrets enable -path=secret kv-v2 >/dev/null
 vault auth list -format=json | jq -e '."userpass/"' >/dev/null || vault auth enable userpass >/dev/null
@@ -35,8 +34,6 @@ fi
 read -rsp "A password for the Vault user operator: " password; echo
 read -rsp "The same password again: " again; echo
 [ "$password" = "$again" ] || { echo "the passwords differ" >&2; exit 1; }
-# Via the API: the CLI's password=- keeps the here-string's newline.
-# The token goes in a header from a file descriptor, so neither shows in a command line.
 jq -n --arg password "$password" '{password: $password, token_policies: "operator"}' |
   curl -sf --cacert "$VAULT_CACERT" -H @<(printf 'X-Vault-Token: %s\n' "$VAULT_TOKEN") \
     -X POST --data @- "$VAULT_ADDR/v1/auth/userpass/users/operator" >/dev/null

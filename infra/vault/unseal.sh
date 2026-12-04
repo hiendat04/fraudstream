@@ -23,7 +23,7 @@ if [ "$(vault status -format=json | jq -r .sealed)" = false ]; then
   echo "Vault is already unsealed"
   exit 0
 fi
-# Via the API from stdin, so the key never shows in a command line.
+
 jq '{key: .unseal_keys_b64[0]}' ~/.fraudstream/vault-init.json |
   curl -sf --cacert "$VAULT_CACERT" -X PUT --data @- "$VAULT_ADDR/v1/sys/unseal" >/dev/null
 echo "Vault is unsealed"

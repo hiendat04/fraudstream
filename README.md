@@ -35,7 +35,7 @@ those problems on purpose and builds the whole MLOps loop around handling them.
 | RAG | **12 of 12** golden questions find their page |
 | Agents | **6 of 6** eval questions answered with citations; a conversation starts in **2.06 s** |
 | Cloud | the serving path on GKE for about **$0.20 an hour**, up and down in one command |
-| Secrets | **20** in Vault, **0** in the repository |
+| Secrets | **21** in Vault, **0** in the repository |
 
 ## Highlights
 
@@ -159,7 +159,7 @@ and they answer from the same features and the same model, through MCP tools.
 ```mermaid
 flowchart TB
     DEV(["engineer"]) -- "1 · git push" --> GH[("GitHub")]
-    GH -- "2 · scanned<br/>every 5 min" --> TEST["<b>Test</b><br/>11 suites in parallel<br/>on every branch"]
+    GH -- "2 · run<br/>by webhook" --> TEST["<b>Test</b><br/>11 suites in parallel<br/>on every branch"]
     TEST -- "3" --> GATE{"deploy<br/>branch?"}
     GATE -- "no" --> STOP(["tested only"])
     GATE -- "4 · yes" --> APIS
@@ -194,9 +194,9 @@ flowchart TB
 ```
 
 1. **Push.** Every branch is pushed to GitHub.
-2. **Scan.** Jenkins finds new commits every five minutes.
+2. **Run.** GitHub's webhook starts Jenkins on every push.
 3. **Test.** All 11 test suites run in parallel, on every branch.
-4. **Deploy.** On the deploy branch, each part deploys only when its own files changed, and
+4. **Deploy.** On the deploy branch, `main`, each part deploys only when its own files changed, and
    checks itself after. An API answers with the new version and passes the gateway check,
    or Helm rolls it back. An agent's prompt reaches production only when its eval
    questions pass. The MCP servers go before the agents that use them.

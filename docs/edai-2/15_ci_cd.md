@@ -1,7 +1,7 @@
 # CI/CD
 
 One Jenkins pipeline, [`Jenkinsfile`](../../Jenkinsfile), tests every branch and deploys the
-deploy branch. On a feature branch it only tests. On the deploy branch each part deploys
+deploy branch, `main`. On a feature branch it only tests. On the deploy branch each part deploys
 only when its own files changed since the last good build, and checks itself after.
 No secret is in the repository: every credential comes from Vault at the moment a step
 uses it.
@@ -9,7 +9,7 @@ uses it.
 ```mermaid
 flowchart TB
     DEV(["engineer"]) -- "1 · git push" --> GH[("GitHub")]
-    GH -- "2 · scanned" --> TEST["<b>Test</b><br/>11 suites in parallel, every branch"]
+    GH -- "2 · webhook" --> TEST["<b>Test</b><br/>11 suites in parallel, every branch"]
     TEST -- "3 · deploy branch only" --> RAG
 
     subgraph DEPLOY["Deploy, each part only when its files changed"]
@@ -34,6 +34,40 @@ flowchart TB
 The stages for the APIs, the model server, the training pipeline and the Airflow DAGs run
 in the same pipeline, before these; they are in [`Jenkinsfile`](../../Jenkinsfile).
 
+## How a push reaches Jenkins
+
+Jenkins reads the repository through GitHub's API (GitHub Branch Source). On every push or
+pull request GitHub calls Jenkins with a signed webhook, and Jenkins builds what moved within
+a minute. Each build reports back to GitHub, so a commit or pull request shows a status ✅ or ❌.
+
+| Rule | How | Where |
+|---|---|---|
+| The deploy branch is `main` | `DEPLOY_BRANCH`; every other branch and every pull request is only tested | [`Jenkinsfile:34`](../../Jenkinsfile#L34) |
+| Branches and pull requests are built | a branch with an open pull request is built once, as the pull request merged into its target; pull requests from forks are not built, so no outside code runs with the credentials | [`cicd/jenkins/jenkins.yaml:68`](../../cicd/jenkins/jenkins.yaml#L68) |
+| GitHub calls Jenkins | a webhook to `/github-webhook/` on pushes and pull requests | GitHub, Settings → Webhooks |
+| Only GitHub can call it | GitHub signs each call with a shared secret; Jenkins drops a call whose signature doesn't match | [`cicd/jenkins/jenkins.yaml:22`](../../cicd/jenkins/jenkins.yaml#L22), Vault `ci/github-webhook` |
+| Jenkins reads GitHub with its own token | scans, checkouts, the ✅ or ❌, and the rollout job's pushes | Vault `ci/github`, the credential `github` |
+| A missed call is caught | Jenkins also scans every 5 minutes; this is how a local Jenkins, which GitHub can't reach, finds a push | [`cicd/jenkins/jenkins.yaml:100`](../../cicd/jenkins/jenkins.yaml#L100) |
+
+The GitHub token needs read and write on the repository's contents (the rollout job pushes),
+read on pull requests, and write on commit statuses.
+
+Setting up the webhook, once per cloud session:
+
+1. `./infra/session.sh up` prints the webhook URL as its last line:
+   `https://jenkins.<gateway IP>.sslip.io/github-webhook/`.
+2. Copy the secret without printing it:
+   `vault kv get -mount=secret -field=secret ci/github-webhook | pbcopy`.
+3. On GitHub, open the repository's **Settings → Webhooks → Add webhook**. Paste the URL and
+   the secret, pick `application/json`, **Disable** SSL verification (the gateway's
+   certificate comes from the cluster's own CA), and pick the events **Pushes** and
+   **Pull requests**.
+4. Each new session has a new gateway IP, so edit the webhook's URL after every `up`.
+
+To check it, push a commit and open the webhook's **Recent Deliveries**: the delivery should
+show a 200, and Jenkins should build the branch within a minute. A delivery with a wrong
+secret is refused.
+
 ## How the pipeline decides
 
 | Rule | How | Where |
@@ -42,7 +76,7 @@ in the same pipeline, before these; they are in [`Jenkinsfile`](../../Jenkinsfil
 | Deploy only the deploy branch, only what changed | `deploying(paths)` diffs the paths against the last successful build | [`Jenkinsfile:320`](../../Jenkinsfile#L320) |
 | Deploy everything on demand | the `DEPLOY_ALL` parameter | [`Jenkinsfile:17`](../../Jenkinsfile#L17) |
 | One build at a time, every image tagged with its commit | `disableConcurrentBuilds()`, `TAG` = the short commit | [`Jenkinsfile:13`](../../Jenkinsfile#L13), [`Jenkinsfile:25`](../../Jenkinsfile#L25) |
-| No secret in the code | Jenkins logs in to Vault with an AppRole, and each credential is a Vault path, bound only inside the step that uses it | [`cicd/jenkins/jenkins.yaml:17`](../../cicd/jenkins/jenkins.yaml#L17), [`cicd/jenkins/jenkins.yaml:33`](../../cicd/jenkins/jenkins.yaml#L33) |
+| No secret in the code | Jenkins logs in to Vault with an AppRole, and each credential is a Vault path, bound only inside the step that uses it | [`cicd/jenkins/jenkins.yaml:17`](../../cicd/jenkins/jenkins.yaml#L17), [`cicd/jenkins/jenkins.yaml:36`](../../cicd/jenkins/jenkins.yaml#L36) |
 
 ## The RAG data pipeline
 
@@ -159,6 +193,7 @@ was copied but not restarted, as the stage says.
 | MinIO login | Vault `platform/minio`, the Jenkins credential `minio` | copying the handbook |
 | Gateway user and password | Vault `platform/gateway`, the credential `gateway` | the gateway checks after each deploy |
 | GitHub token | Vault `ci/github`, the credential `github` | scanning the repository |
+| GitHub webhook secret | Vault `ci/github-webhook`, the credential `github-webhook` | checking each webhook call came from GitHub |
 | MCP, A2A and LLM keys | Vault, synced into Kubernetes Secrets by External Secrets | the agents |
 
 ## Where things are

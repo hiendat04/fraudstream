@@ -4,6 +4,7 @@
 # Uses the root token in ~/.fraudstream/vault-init.json. Safe to rerun; after recreating kind, run `kubernetes` only.
 #   ./infra/vault/configure.sh
 #   ./infra/vault/configure.sh kubernetes
+#   ./infra/vault/configure.sh policies
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 : "${VAULT_ADDR:=https://localhost:8200}" "${VAULT_CACERT:=$PWD/infra/vault/tls/ca.crt}"
@@ -45,8 +46,6 @@ kubernetes() {
   local ca reviewer namespace
   ca=$(kubectl config view --raw --minify -o jsonpath='{.clusters[0].cluster.certificate-authority-data}' | base64 -d)
   reviewer=$(kubectl -n external-secrets get secret vault-token-reviewer -o jsonpath='{.data.token}' | base64 -d)
-  # On kind, Vault reaches the API server over the Compose network (the kubeconfig's address is a
-  # local port). GKE's is reachable from the VM.
   local host=https://fraudstream-control-plane:6443
   if [ "$FRAUDSTREAM_CLUSTER" = gke ]; then
     host=$(kubectl config view --raw --minify -o jsonpath='{.clusters[0].cluster.server}')
@@ -69,5 +68,6 @@ case "${1:-all}" in
     else echo "==> Kubernetes auth skipped: the kind cluster isn't running; run ./infra/vault/configure.sh kubernetes once it is"
     fi ;;
   kubernetes) kubernetes ;;
-  *) echo "usage: configure.sh [kubernetes]" >&2; exit 2 ;;
+  policies) policies ;;
+  *) echo "usage: configure.sh [kubernetes | policies]" >&2; exit 2 ;;
 esac
