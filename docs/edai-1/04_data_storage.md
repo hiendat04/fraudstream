@@ -30,12 +30,12 @@ flowchart LR
 |---|---|---|---|---|
 | Bronze | `bronze.raw_transactions` | `ingest_date`, `schema_version`, `transaction_date` | [`bronze/ingest_transactions.py:111`](../../src/fraudstream/jobs/bronze/ingest_transactions.py#L111) | newest 1 day |
 | Silver | `silver.stg_transactions`, `stg_transaction_quality_issues` | `event_date`; `quality_status` | [`silver/transactions.py:674`](../../src/fraudstream/jobs/silver/transactions.py#L674) | newest 1 day |
-| Gold facts | `gold.fact_transactions`, `fact_*_daily` | `event_date` or `feature_date` | [`gold/transactions.py:1528`](../../src/fraudstream/jobs/gold/transactions.py#L1528) | newest 7 days |
-| Gold dimensions | `gold.dim_*` | none (small) | [`gold/transactions.py:1520`](../../src/fraudstream/jobs/gold/transactions.py#L1520) | whole |
-| Gold features | `gold.feat_*` | `feature_date` (except `feat_customer_total_orders_90d`) | [`gold/offline_features.py:265`](../../src/fraudstream/jobs/gold/offline_features.py#L265) | newest 7 days |
+| Gold facts | `gold.fact_transactions`, `fact_*_daily` | `event_date` or `feature_date` | [`gold/transactions.py:1637`](../../src/fraudstream/jobs/gold/transactions.py#L1637) | newest 7 days |
+| Gold dimensions | `gold.dim_*` | none (small) | [`gold/transactions.py:1629`](../../src/fraudstream/jobs/gold/transactions.py#L1629) | whole |
+| Gold features | `gold.feat_*` | `feature_date` (except `feat_customer_total_orders_90d`) | [`gold/offline_features.py:268`](../../src/fraudstream/jobs/gold/offline_features.py#L268) | newest 7 days |
 
 Each job writes the window to PostgreSQL itself
-([`jobs/warehouse.py:299`](../../src/fraudstream/jobs/warehouse.py#L299)),
+([`jobs/warehouse.py:282`](../../src/fraudstream/jobs/warehouse.py#L282)),
 so the database stays small enough to index, while Iceberg keeps the full history.
 
 ## Lakehouse
@@ -57,7 +57,7 @@ python -m fraudstream.jobs.maintenance.iceberg_tables \
 
 Each action runs only on the tables named for it. The nightly Airflow DAG
 `fraudstream_lakehouse_maintenance`
-([`dags/lakehouse_maintenance.py:42`](../../airflow/dags/lakehouse_maintenance.py#L42))
+([`dags/lakehouse_maintenance.py:38`](../../airflow/dags/lakehouse_maintenance.py#L38))
 compacts the three `feat_` tables at 02:00 UTC,
 then expires their old snapshots.
 
@@ -271,7 +271,7 @@ makes sure a customer has at most one current row.
 Gold is rebuilt in full on every run, so today each customer has exactly one
 version: `valid_from_ts` is when the customer was first seen, `valid_to_ts` is
 null and `is_current` is true
-([`gold/transactions.py:877`](../../src/fraudstream/jobs/gold/transactions.py#L877)).
+([`gold/transactions.py:892`](../../src/fraudstream/jobs/gold/transactions.py#L892)).
 The table is ready for history, but no version has been closed yet.
 
 ### Feature timestamps

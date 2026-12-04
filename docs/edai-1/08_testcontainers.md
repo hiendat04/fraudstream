@@ -95,7 +95,7 @@ container's random port.
 
 That suite ([`cicd/test.sh:11`](../../cicd/test.sh#L11)) installs the
 `integration` extra, `testcontainers==4.15.0`
-([`pyproject.toml:11`](../../pyproject.toml#L11)), and runs everything in
+([`pyproject.toml:12`](../../pyproject.toml#L12)), and runs everything in
 `tests/integration/`. It isn't in the default list because it needs Docker;
 `./cicd/test.sh` alone still runs only the unit suites.
 
@@ -120,4 +120,3 @@ change, and the integration tests check what only a real service can show.
 | The Testcontainers version | [`pyproject.toml`](../../pyproject.toml) |
 | The code under test | [`airflow/include/fraudstream_airflow/lakefs.py`](../../airflow/include/fraudstream_airflow/lakefs.py), [`src/fraudstream/storage.py`](../../src/fraudstream/storage.py), [`src/fraudstream/generators/offline_transactions.py`](../../src/fraudstream/generators/offline_transactions.py), [`src/fraudstream/orchestration/validation.py`](../../src/fraudstream/orchestration/validation.py) |
 | lakeFS on the raw zone | [`07_lakefs.md`](07_lakefs.md) |
-| Screenshots | [`images/testcontainers/`](../../images/testcontainers/) |

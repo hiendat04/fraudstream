@@ -47,25 +47,25 @@ flowchart LR
 
 | Endpoint | Answers | Where |
 |---|---|---|
-| `GET /v1/customers/{id}` | the customer's views from Redis, each with `as_of` | [`context/app.py:70`](../../api/src/fraudstream_api/context/app.py#L70) |
-| `GET /v1/merchants/{id}` | the merchant's risk view, with `as_of` | [`context/app.py:74`](../../api/src/fraudstream_api/context/app.py#L74) |
-| `GET /v1/chunks?chunk_id=…` | one chunk from pgvector, by id | [`context/app.py:78`](../../api/src/fraudstream_api/context/app.py#L78) |
-| `POST /v1/search` | the `top_k` chunks closest to a question | [`context/app.py:88`](../../api/src/fraudstream_api/context/app.py#L88) |
+| `GET /v1/customers/{id}` | the customer's views from Redis, each with `as_of` | [`context/app.py:72`](../../api/src/fraudstream_api/context/app.py#L72) |
+| `GET /v1/merchants/{id}` | the merchant's risk view, with `as_of` | [`context/app.py:76`](../../api/src/fraudstream_api/context/app.py#L76) |
+| `GET /v1/chunks?chunk_id=…` | one chunk from pgvector, by id | [`context/app.py:90`](../../api/src/fraudstream_api/context/app.py#L90) |
+| `POST /v1/search` | the `top_k` chunks closest to a question | [`context/app.py:100`](../../api/src/fraudstream_api/context/app.py#L100) |
 
 404 means nothing is stored, with a sentence the model can repeat ("the online store has
 no features for customer cust_9"); 503 means a store can't be reached
-([`context/app.py:61`](../../api/src/fraudstream_api/context/app.py#L61)). Chunk ids are a
+([`context/app.py:63`](../../api/src/fraudstream_api/context/app.py#L63)). Chunk ids are a
 query parameter because every id has a `#`, which a URL path would cut off.
 
 ### FastAPI with validation by pydantic
 
 | What is validated | Rule | Where |
 |---|---|---|
-| Customer and merchant ids | `^[A-Za-z0-9_-]{1,64}$`, so `../search` can't reach another endpoint | [`context/schemas.py:9`](../../api/src/fraudstream_api/context/schemas.py#L9), [`context/app.py:23`](../../api/src/fraudstream_api/context/app.py#L23) |
-| Chunk id | 1 to 200 characters | [`context/app.py:25`](../../api/src/fraudstream_api/context/app.py#L25) |
-| Search question | stripped, 1 to 500 characters | [`context/schemas.py:37`](../../api/src/fraudstream_api/context/schemas.py#L37) |
-| `top_k` | 1 to 10, default 5 | [`context/schemas.py:40`](../../api/src/fraudstream_api/context/schemas.py#L40) |
-| Unknown fields in a search | refused, `extra="forbid"` | [`context/schemas.py:35`](../../api/src/fraudstream_api/context/schemas.py#L35) |
+| Customer and merchant ids | `^[A-Za-z0-9_-]{1,64}$`, so `../search` can't reach another endpoint | [`context/schemas.py:9`](../../api/src/fraudstream_api/context/schemas.py#L9), [`context/app.py:25`](../../api/src/fraudstream_api/context/app.py#L25) |
+| Chunk id | 1 to 200 characters | [`context/app.py:27`](../../api/src/fraudstream_api/context/app.py#L27) |
+| Search question | stripped, 1 to 500 characters | [`context/schemas.py:54`](../../api/src/fraudstream_api/context/schemas.py#L54) |
+| `top_k` | 1 to 10, default 5 | [`context/schemas.py:57`](../../api/src/fraudstream_api/context/schemas.py#L57) |
+| Unknown fields in a search | refused, `extra="forbid"` | [`context/schemas.py:52`](../../api/src/fraudstream_api/context/schemas.py#L52) |
 | Every answer | a response model: `EntityFeatures`, `Chunk`, `SearchAnswer` | [`context/schemas.py:14`](../../api/src/fraudstream_api/context/schemas.py#L14) |
 | Settings and logins | `pydantic-settings`, passwords as `SecretStr`, from a Secret synced from Vault | [`context/settings.py:7`](../../api/src/fraudstream_api/context/settings.py#L7) |
 
@@ -75,13 +75,13 @@ A bad id or question gets FastAPI's 422 with the field named, before any store i
 
 | Probe | Endpoint | Checks | Where |
 |---|---|---|---|
-| Liveness and startup | `/livez` | nothing else: restarting the pod can't fix Redis or pgvector | [`context/app.py:96`](../../api/src/fraudstream_api/context/app.py#L96) |
-| Readiness | `/readyz` | Redis answers a ping and pgvector takes a connection, each within 1 s | [`context/app.py:101`](../../api/src/fraudstream_api/context/app.py#L101), [`context/stores.py:136`](../../api/src/fraudstream_api/context/stores.py#L136) |
+| Liveness and startup | `/livez` | nothing else: restarting the pod can't fix Redis or pgvector | [`context/app.py:108`](../../api/src/fraudstream_api/context/app.py#L108) |
+| Readiness | `/readyz` | Redis answers a ping and pgvector takes a connection, each within 1 s | [`context/app.py:113`](../../api/src/fraudstream_api/context/app.py#L113), [`context/stores.py:164`](../../api/src/fraudstream_api/context/stores.py#L164) |
 
 The chart wires them as the pod's probes ([`fraudstream-api/templates/deployment.yaml:60`](../../k8s/charts/fraudstream-api/templates/deployment.yaml#L60),
 [`fraudstream-api/values.yaml:17`](../../k8s/charts/fraudstream-api/values.yaml#L17)). The
 stores and the embedding model load before Uvicorn opens its port, so no request meets
-a cold store ([`context/app.py:42`](../../api/src/fraudstream_api/context/app.py#L42)).
+a cold store ([`context/app.py:44`](../../api/src/fraudstream_api/context/app.py#L44)).
 
 ### Async, for concurrent requests
 
@@ -90,17 +90,17 @@ requests while each waits on Redis, Postgres or the CPU:
 
 | Call | How it avoids blocking | Where |
 |---|---|---|
-| Features from Redis | Feast's `get_online_features_async` | [`context/stores.py:116`](../../api/src/fraudstream_api/context/stores.py#L116) |
-| A chunk from pgvector | Feast's `get_online_features_async` | [`context/stores.py:123`](../../api/src/fraudstream_api/context/stores.py#L123) |
-| Search | embedding is CPU work and Feast's vector search has no async form, so it runs in a worker thread with `asyncio.to_thread` | [`context/stores.py:134`](../../api/src/fraudstream_api/context/stores.py#L134) |
-| Readiness | the async Redis client and `psycopg.AsyncConnection`, each under `asyncio.wait_for` | [`context/stores.py:138`](../../api/src/fraudstream_api/context/stores.py#L138) |
-| Start-up | the embedding model warmed in a thread | [`context/stores.py:107`](../../api/src/fraudstream_api/context/stores.py#L107) |
+| Features from Redis | Feast's `get_online_features_async` | [`context/stores.py:127`](../../api/src/fraudstream_api/context/stores.py#L127) |
+| A chunk from pgvector | Feast's `get_online_features_async` | [`context/stores.py:134`](../../api/src/fraudstream_api/context/stores.py#L134) |
+| Search | embedding is CPU work and Feast's vector search has no async form, so it runs in a worker thread with `asyncio.to_thread` | [`context/stores.py:162`](../../api/src/fraudstream_api/context/stores.py#L162) |
+| Readiness | the async Redis client and `psycopg.AsyncConnection`, each under `asyncio.wait_for` | [`context/stores.py:166`](../../api/src/fraudstream_api/context/stores.py#L166) |
+| Start-up | the embedding model warmed in a thread | [`context/stores.py:116`](../../api/src/fraudstream_api/context/stores.py#L116) |
 
 The MCP servers are async the same way: every tool is a coroutine and calls the API
 through one shared `httpx.AsyncClient` ([`fraudstream_mcp/common.py:91`](../../mcp_servers/src/fraudstream_mcp/common.py#L91)).
 
 It runs as a release of the shared chart, behind NGINX at `context.fraudstream.localhost`
-with HTTPS, a login and a rate limit ([`apis/context-api.yaml:24`](../../k8s/apis/context-api.yaml#L24)):
+with HTTPS, a login and a rate limit ([`apis/context-api.yaml:25`](../../k8s/apis/context-api.yaml#L25)):
 
 ![The context API over HTTPS](../../images/mcp/01-context-api-https.png)
 
@@ -131,7 +131,7 @@ make it safe to run several replicas and roll them:
 
 **Helm, rolling update and automatic fallback.** [`k8s/mcp/install.sh`](../../k8s/mcp/install.sh)
 deploys each server as a release of the shared chart
-([`mcp/install.sh:21`](../../k8s/mcp/install.sh#L21)):
+([`mcp/install.sh:19`](../../k8s/mcp/install.sh#L19)):
 
 ```bash
 helm upgrade --install fraud-context k8s/charts/fraudstream-api -n mcp -f k8s/mcp/fraud-context.yaml \
@@ -141,7 +141,7 @@ helm upgrade --install fraud-context k8s/charts/fraudstream-api -n mcp -f k8s/mc
 | Setting | Value | Where |
 |---|---|---|
 | Rolling update | `maxSurge: 1`, `maxUnavailable: 0`: a new pod is ready before an old one goes | [`fraudstream-api/templates/deployment.yaml:12`](../../k8s/charts/fraudstream-api/templates/deployment.yaml#L12), [`fraudstream-api/values.yaml:38`](../../k8s/charts/fraudstream-api/values.yaml#L38) |
-| Automatic fallback | `--rollback-on-failure`: a release whose pods never become ready within 3 minutes is rolled back to the last good one | [`mcp/install.sh:22`](../../k8s/mcp/install.sh#L22) |
+| Automatic fallback | `--rollback-on-failure`: a release whose pods never become ready within 3 minutes is rolled back to the last good one | [`mcp/install.sh:20`](../../k8s/mcp/install.sh#L20) |
 | Replicas | 2, up to 3, scaled by KEDA on CPU | [`mcp/fraud-context.yaml:13`](../../k8s/mcp/fraud-context.yaml#L13), [`fraudstream-api/templates/scaledobject.yaml:1`](../../k8s/charts/fraudstream-api/templates/scaledobject.yaml#L1) |
 | Hardened pod | non-root, read-only root filesystem, every capability dropped | [`fraudstream-api/templates/deployment.yaml:26`](../../k8s/charts/fraudstream-api/templates/deployment.yaml#L26) |
 
@@ -165,7 +165,7 @@ its tool server:
 
 The prompt lives in git ([`agents/prompts/context-agent.md`](../../agents/prompts/context-agent.md))
 and is registered in MLflow, which makes a new version only when the text changed
-([`agents/install.sh:58`](../../k8s/agents/install.sh#L58)).
+([`agents/install.sh:65`](../../k8s/agents/install.sh#L65)).
 
 In the kagent UI the agent runs on `qwen3-4b` with exactly its three tools. Asked about a
 customer, it calls `get_customer_features` once:

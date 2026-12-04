@@ -40,23 +40,23 @@ Two images, built in order by [`cicd/apply_model.sh`](../../cicd/apply_model.sh)
    3.12 slim with KServe 0.20, MLflow and XGBoost, and the predictor
    ([`k8s/Dockerfile.serving:13`](../../k8s/Dockerfile.serving#L13)). Its tag is the last
    commit that changed the serving code, so a manifest-only change reuses it
-   ([`cicd/apply_model.sh:16`](../../cicd/apply_model.sh#L16)).
+   ([`cicd/apply_model.sh:12`](../../cicd/apply_model.sh#L12)).
 2. **The model image**, [`k8s/Dockerfile.model`](../../k8s/Dockerfile.model): the code
    image plus one model version, copied in, with `MODEL_URI` pointing at the copy
    ([`k8s/Dockerfile.model:9`](../../k8s/Dockerfile.model#L9)).
 
 The script reads the version from the manifest's image tag
-([`cicd/apply_model.sh:17`](../../cicd/apply_model.sh#L17)), downloads that version from
+([`cicd/apply_model.sh:13`](../../cicd/apply_model.sh#L13)), downloads that version from
 MLflow with its card, the version number and the threshold training chose
-([`cicd/apply_model.sh:30`](../../cicd/apply_model.sh#L30),
+([`cicd/apply_model.sh:34`](../../cicd/apply_model.sh#L34),
 [`fraudstream_serving/fetch.py:22`](../../serving/src/fraudstream_serving/fetch.py#L22)),
-builds the model image and loads it into kind ([`cicd/apply_model.sh:32`](../../cicd/apply_model.sh#L32)).
+builds the model image and loads it into kind ([`cicd/apply_model.sh:36`](../../cicd/apply_model.sh#L36)).
 Then it applies the manifest with the full tag `model-4-<code>`
-([`cicd/apply_model.sh:35`](../../cicd/apply_model.sh#L35)), waits until KServe routes
+([`cicd/apply_model.sh:39`](../../cicd/apply_model.sh#L39)), waits until KServe routes
 the manifest's share to the new revision and it is Ready
-([`cicd/apply_model.sh:42`](../../cicd/apply_model.sh#L42)), and, when it takes all
+([`cicd/apply_model.sh:45`](../../cicd/apply_model.sh#L45)), and, when it takes all
 traffic, points MLflow's `production` alias at it
-([`cicd/apply_model.sh:56`](../../cicd/apply_model.sh#L56)).
+([`cicd/apply_model.sh:58`](../../cicd/apply_model.sh#L58)).
 
 **Why the model goes inside.** A pod that downloads its model at start needs MLflow and
 MinIO up, and their logins, every time it starts. With the model in the image, a new pod
@@ -113,7 +113,7 @@ curl -H "Host: fraud-detection-predictor.kserve-models.knative.localhost" \
 | Memory while running | 219 Mi |
 
 Jenkins applies the manifest on every change to the serving code or the manifest
-([`Jenkinsfile:120`](../../Jenkinsfile#L120)); a new model version starts as a canary
+([`Jenkinsfile:132`](../../Jenkinsfile#L132)); a new model version starts as a canary
 ([19_ab_testing.md](19_ab_testing.md)).
 
 ## Where things are

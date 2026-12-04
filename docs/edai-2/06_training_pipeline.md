@@ -58,7 +58,7 @@ each step a container in [`components.py`](../../pipelines/src/fraudstream_pipel
 
 - **The offline store read** is `get_historical_features` on the Feast repo of
   [05_feature_store_pipelines.md](05_feature_store_pipelines.md)
-  ([`fraudstream_ml/dataset.py:99`](../../ml/src/fraudstream_ml/dataset.py#L99)), so
+  ([`fraudstream_ml/dataset.py:118`](../../ml/src/fraudstream_ml/dataset.py#L118)), so
   training reads the same features serving does, as they were before each payment.
 - **The test split enters the graph once**, at `evaluate`
   ([`fraudstream_pipelines/pipeline.py:107`](../../pipelines/src/fraudstream_pipelines/pipeline.py#L107)),
@@ -102,7 +102,7 @@ on every run:
 | The model | logged and registered as a new version of `fraud-detection` | [`fraudstream_ml/registry.py:67`](../../ml/src/fraudstream_ml/registry.py#L67) |
 
 MLflow keeps the runs and versions in its `mlflow` database in PostgreSQL and the model
-files in MinIO ([`docker-compose.yml:285`](../../docker-compose.yml#L285)). The pipeline
+files in MinIO ([`docker-compose.yml:292`](../../docker-compose.yml#L292)). The pipeline
 pods upload through the MLflow server, so no step needs MinIO's logins for this.
 
 **The data is versioned too.** `retrieve` merges the rows into `iceberg.ml.training_data`,
@@ -141,17 +141,17 @@ SELECT count(*) FROM iceberg.ml.training_data FOR VERSION AS OF 9116222245241492
 | Name | Moves when | How | Where |
 |---|---|---|---|
 | `latest` | a run registers a new version | MLflow's own pointer, `models:/fraud-detection/latest`; the name is reserved, so it can't be set wrong or forgotten | [`fraudstream_ml/registry.py:6`](../../ml/src/fraudstream_ml/registry.py#L6) |
-| `production` | a version serves every payment | the deploy script sets the alias after KServe routes 100% to it | [`cicd/apply_model.sh:56`](../../cicd/apply_model.sh#L56) |
+| `production` | a version serves every payment | the deploy script sets the alias after KServe routes 100% to it | [`cicd/apply_model.sh:58`](../../cicd/apply_model.sh#L58) |
 
 Deploys read these names, never a hard-coded file: the model server's image is built
-from `models:/fraud-detection/<version>` ([`cicd/apply_model.sh:30`](../../cicd/apply_model.sh#L30)),
+from `models:/fraud-detection/<version>` ([`cicd/apply_model.sh:34`](../../cicd/apply_model.sh#L34)),
 see [07_ml_inference_service.md](07_ml_inference_service.md). A new version reaches
 traffic as a canary first ([19_ab_testing.md](19_ab_testing.md)), so `production` always
 names the model actually answering. `promote()` still moves an alias by hand
 ([`fraudstream_ml/registry.py:76`](../../ml/src/fraudstream_ml/registry.py#L76)).
 
 Jenkins uploads the pipeline as a new version on every change to the training code
-([`Jenkinsfile:163`](../../Jenkinsfile#L163)), and the drift pipeline starts a run when
+([`Jenkinsfile:174`](../../Jenkinsfile#L174)), and the drift pipeline starts a run when
 the model's inputs move ([18_observability.md](18_observability.md#drift-and-retraining)).
 
 ## How to run it

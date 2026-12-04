@@ -24,7 +24,7 @@ flowchart LR
 
 kagent's chart makes `default-model-config` from its `providers` values, set in
 [`agents/kagent-values.yaml:1`](../../k8s/agents/kagent-values.yaml#L1) and installed by
-[`agents/install.sh:48`](../../k8s/agents/install.sh#L48):
+[`agents/install.sh:39`](../../k8s/agents/install.sh#L39):
 
 ```yaml
 providers:
@@ -54,12 +54,12 @@ providers:
 ## Where the key comes from
 
 The key is made once in Vault by the LLM install, at `secret/llm/agents`
-([`llm/install.sh:51`](../../k8s/llm/install.sh#L51)). External Secrets copies it into the `kagent` namespace as
+([`llm/install.sh:50`](../../k8s/llm/install.sh#L50)). External Secrets copies it into the `kagent` namespace as
 `kagent-llm-key` ([`agents/secrets.yaml:109`](../../k8s/agents/secrets.yaml#L109)), and
 the gateway's list holds only its hash, with the consumer name `agents` and the one
 model it may use ([`llm/secrets.yaml:106`](../../k8s/llm/secrets.yaml#L106)). So the
 agents can call `qwen3-4b` and nothing else: asking for `qwen3-1.7b` with this key gets
-403 ([`llm/check-requests.sh:22`](../../k8s/llm/check-requests.sh#L22)).
+403 ([`llm/check-requests.sh:21`](../../k8s/llm/check-requests.sh#L21)).
 
 ## Every agent names it
 
@@ -83,7 +83,7 @@ kagent's UI shows the config: `qwen3-4b` through the LLM gateway, with the key's
 Qwen3 writes a hidden reasoning block before it answers. On this CPU that adds a minute
 or more per call and can use up the 512 tokens before the tool call is written. kagent
 can't turn it off per request, so llama.cpp runs with `--reasoning off`
-([`models/qwen3-4b.yaml:28`](../../k8s/llm/models/qwen3-4b.yaml#L28)).
+([`models/qwen3-4b.yaml:37`](../../k8s/llm/models/qwen3-4b.yaml#L37)).
 
 ## Where things are
 

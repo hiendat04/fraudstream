@@ -51,7 +51,7 @@ Secrets; the plain password is in Vault only ([20_security.md](20_security.md)).
 | Logs: **Kibana** | `kibana.fraudstream.localhost` | 60 a second, burst 200 | [`observability/ingress.yaml:65`](../../k8s/observability/ingress.yaml#L65) |
 | UI to test the agents: **kagent** | `kagent.fraudstream.localhost` | 30 a second, burst 100; read timeout 600 s, buffering off | [`agents/ingress.yaml:1`](../../k8s/agents/ingress.yaml#L1) |
 | UI for the agent registry: **agentregistry** | `agentregistry.fraudstream.localhost` | 30 a second, burst 100 | [`agents/ingress.yaml:35`](../../k8s/agents/ingress.yaml#L35) |
-| The web API that pulls data: **context API** | `context.fraudstream.localhost` | 60 a second, burst 60 | [`apis/context-api.yaml:24`](../../k8s/apis/context-api.yaml#L24), [`fraudstream-api/templates/ingress.yaml:1`](../../k8s/charts/fraudstream-api/templates/ingress.yaml#L1) |
+| The web API that pulls data: **context API** | `context.fraudstream.localhost` | 60 a second, burst 60 | [`apis/context-api.yaml:25`](../../k8s/apis/context-api.yaml#L25), [`fraudstream-api/templates/ingress.yaml:1`](../../k8s/charts/fraudstream-api/templates/ingress.yaml#L1) |
 
 The inference and drift detection APIs, the Pushgateway and the Kubeflow Pipelines UI sit
 behind the same gateway: their routes are in [`k8s/charts/fraudstream-api/templates/ingress.yaml`](../../k8s/charts/fraudstream-api/templates/ingress.yaml), [`k8s/observability/ingress.yaml`](../../k8s/observability/ingress.yaml) and [`k8s/gateway/pipelines.yaml`](../../k8s/gateway/pipelines.yaml).
@@ -80,7 +80,7 @@ a second with a burst of 100, since one page load is about 40 requests.
 ## A domain and HTTPS for the web API that pulls data
 
 The context API's chart values give it its host
-([`apis/context-api.yaml:25`](../../k8s/apis/context-api.yaml#L25)); the shared chart's
+([`apis/context-api.yaml:26`](../../k8s/apis/context-api.yaml#L26)); the shared chart's
 ingress adds the certificate, the redirect, the login and the rate limit for that host
 ([`fraudstream-api/templates/ingress.yaml:13`](../../k8s/charts/fraudstream-api/templates/ingress.yaml#L13),
 [`fraudstream-api/values.yaml:45`](../../k8s/charts/fraudstream-api/values.yaml#L45)).
@@ -94,9 +94,9 @@ The certificate is issued by `fraudstream local CA` for the host, and cert-manag
 ## Proof
 
 [`cicd/check_gateway.sh`](../../cicd/check_gateway.sh) checks a host from outside: plain
-HTTP gets 308 to HTTPS ([`cicd/check_gateway.sh:30`](../../cicd/check_gateway.sh#L30)),
+HTTP gets 308 to HTTPS ([`cicd/check_gateway.sh:29`](../../cicd/check_gateway.sh#L29)),
 no password and a wrong one get 401, and the right one 200 with the certificate trusted
-([`cicd/check_gateway.sh:32`](../../cicd/check_gateway.sh#L32)). The rate limit isn't
+([`cicd/check_gateway.sh:31`](../../cicd/check_gateway.sh#L31)). The rate limit isn't
 checked after a deploy: a burst was sometimes let through whole, failing deploys at
 random. [`cicd/check_ui.sh`](../../cicd/check_ui.sh) does the same for a UI.
 
@@ -108,8 +108,8 @@ GATEWAY_ADDRESS=127.0.0.1 ./cicd/check_ui.sh grafana.fraudstream.localhost /api/
 ```
 
 CI runs it after each deploy: the context API is rolled back if the check fails
-([`Jenkinsfile:93`](../../Jenkinsfile#L93)), and the kagent UI is checked after the
-coordinator ([`Jenkinsfile:307`](../../Jenkinsfile#L307)). An API deployed with auth switched
+([`Jenkinsfile:103`](../../Jenkinsfile#L103)), and the kagent UI is checked after the
+coordinator ([`Jenkinsfile:331`](../../Jenkinsfile#L331)). An API deployed with auth switched
 off was caught (`no password: got '200', wanted '401'`) and rolled back:
 
 ![A deploy without auth is caught and rolled back](../../images/gateway/06-rollback-open-deploy.png)

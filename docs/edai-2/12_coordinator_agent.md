@@ -52,7 +52,7 @@ to keep the specialists' numbers, chunk ids and decision line, and never to judg
 payment itself.
 
 It is applied after both specialists are Ready, since kagent refuses an Agent tool whose
-agent doesn't exist yet ([`agents/install.sh:73`](../../k8s/agents/install.sh#L73)).
+agent doesn't exist yet ([`agents/install.sh:80`](../../k8s/agents/install.sh#L80)).
 
 ## On the agent fleet
 
@@ -77,7 +77,7 @@ like the specialists' ([`agents/a2a-gateway.yaml:135`](../../k8s/agents/a2a-gate
 Only a key that lists it gets through: the check's key does; the coordinator's own key
 lists only the two specialists, so it can't call itself
 ([`agents/secrets.yaml:94`](../../k8s/agents/secrets.yaml#L94)).
-[`k8s/agents/check.sh:118`](../../k8s/agents/check.sh#L118) proves both: 200 with the
+[`k8s/agents/check.sh:110`](../../k8s/agents/check.sh#L110) proves both: 200 with the
 check's key and a card named `coordinator_agent`, 403 with the coordinator's own. See
 [11_a2a_gateway.md](11_a2a_gateway.md).
 
@@ -119,7 +119,7 @@ The registry has no field for the agents an agent calls, so its description name
 | the customer and the payment | both agent tools | a stored value of the customer, the decision and threshold, an existing chunk | 135–450 s |
 
 The tool calls are read from the A2A task's history, where kagent records each one
-([`fraudstream_agents/evals.py:48`](../../agents/src/fraudstream_agents/evals.py#L48)).
+([`fraudstream_agents/evals.py:50`](../../agents/src/fraudstream_agents/evals.py#L50)).
 
 ## How to run it
 

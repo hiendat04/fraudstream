@@ -24,7 +24,7 @@ cd api && uv run pytest --cov --cov-report=html
 ![Coverage report](../../images/validation/01-coverage-report.png)
 
 The gate counts branches and fails the run under 90%
-([`api/pyproject.toml:89`](../../api/pyproject.toml#L89),
+([`api/pyproject.toml:90`](../../api/pyproject.toml#L90),
 [`mcp_servers/pyproject.toml:37`](../../mcp_servers/pyproject.toml#L37)).
 
 **Testing the web API.** The tests call the real FastAPI app through `TestClient`, with
@@ -33,9 +33,9 @@ only the stores replaced, so routing, validation, status codes and probes all ru
 | Technique | Example | Where |
 |---|---|---|
 | Fixtures | `context_settings`, `fake_stores`, `context_client`: an app built with test settings and fake stores, opened and closed for each test | [`api/tests/conftest.py:88`](../../api/tests/conftest.py#L88), [`api/tests/conftest.py:101`](../../api/tests/conftest.py#L101) |
-| A fake in place of the stores | `FakeStores` records what it was asked and can fail on demand, so a 503 is tested without stopping Postgres | [`api/tests/test_context_app.py:25`](../../api/tests/test_context_app.py#L25), [`api/tests/test_context_app.py:110`](../../api/tests/test_context_app.py#L110) |
-| Mocks | Feast's `FeatureStore` replaced with `MagicMock` where the code looks it up; pgvector's async connection with `AsyncMock` | [`api/tests/test_context_stores.py:67`](../../api/tests/test_context_stores.py#L67), [`api/tests/test_context_stores.py:85`](../../api/tests/test_context_stores.py#L85) |
-| A fake Redis | fakeredis, so the async client and the readiness ping really run | [`api/tests/test_context_stores.py:72`](../../api/tests/test_context_stores.py#L72) |
+| A fake in place of the stores | `FakeStores` records what it was asked and can fail on demand, so a 503 is tested without stopping Postgres | [`api/tests/test_context_app.py:34`](../../api/tests/test_context_app.py#L34), [`api/tests/test_context_app.py:123`](../../api/tests/test_context_app.py#L123) |
+| Mocks | Feast's `FeatureStore` replaced with `MagicMock` where the code looks it up; pgvector's async connection with `AsyncMock` | [`api/tests/test_context_stores.py:71`](../../api/tests/test_context_stores.py#L71), [`api/tests/test_context_stores.py:89`](../../api/tests/test_context_stores.py#L89) |
+| A fake Redis | fakeredis, so the async client and the readiness ping really run | [`api/tests/test_context_stores.py:76`](../../api/tests/test_context_stores.py#L76) |
 
 One test is there purely as a guard: `close()` must never call Feast's `teardown()`, which
 deletes the feature store's infrastructure.
@@ -78,7 +78,7 @@ of 4,000 and 4,001 characters, numbers exactly 1% and just over 1% from the tool
 ## Mutation testing
 
 Coverage says a line ran. Mutation testing changes the line and asks whether a test notices.
-mutmut is configured per project ([`api/pyproject.toml:91`](../../api/pyproject.toml#L91)):
+mutmut is configured per project ([`api/pyproject.toml:92`](../../api/pyproject.toml#L92)):
 
 ```bash
 cd api
@@ -164,7 +164,7 @@ uv run --group loadtest locust -f loadtest/context.py \
 
 **The SLA was missed, and search is why.** Its p95 was 9.2 s against 1.9 s for the feature
 lookups. Each search embeds the question on the CPU, the pod is limited to 2 CPUs with at
-most two replicas ([`apis/context-api.yaml:14`](../../k8s/apis/context-api.yaml#L14)), so
+most two replicas ([`apis/context-api.yaml:15`](../../k8s/apis/context-api.yaml#L15)), so
 searches queue behind each other and slow the lookups that share the pod. The report:
 [`reports/load_test_context_api.html`](../../reports/load_test_context_api.html).
 

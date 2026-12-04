@@ -36,8 +36,8 @@ flowchart LR
 
 | Tool | Calls | Where |
 |---|---|---|
-| `score_payment(transaction_id, customer_id, merchant_id, event_timestamp, amount, channel, city)` | `POST /v1/predict` on the inference API | [`fraudstream_mcp/risk_server.py:23`](../../mcp_servers/src/fraudstream_mcp/risk_server.py#L23) |
-| `search_handbook(query, top_k=5)` | `POST /v1/search` on the context API | [`fraudstream_mcp/risk_server.py:48`](../../mcp_servers/src/fraudstream_mcp/risk_server.py#L48) |
+| `score_payment(transaction_id, customer_id, merchant_id, event_timestamp, amount, channel, city)` | `POST /v1/predict` on the inference API | [`fraudstream_mcp/risk_server.py:25`](../../mcp_servers/src/fraudstream_mcp/risk_server.py#L25) |
+| `search_handbook(query, top_k=5)` | `POST /v1/search` on the context API | [`fraudstream_mcp/risk_server.py:61`](../../mcp_servers/src/fraudstream_mcp/risk_server.py#L61) |
 
 **`score_payment`, through the online feature store.** The inference API reads the
 customer's and the merchant's features from Redis through Feast, asynchronously
@@ -45,19 +45,19 @@ customer's and the merchant's features from Redis through Feast, asynchronously
 drops any value older than its TTL at the payment's time, and asks the model
 ([`inference/app.py:77`](../../api/src/fraudstream_api/inference/app.py#L77)). It answers
 with the probability, the model version, the threshold, whether the payment is flagged,
-and which history was found ([`inference/app.py:112`](../../api/src/fraudstream_api/inference/app.py#L112)),
+and which history was found ([`inference/app.py:114`](../../api/src/fraudstream_api/inference/app.py#L114)),
 so the agent reports the model's decision and never works one out. The tool takes the
 payment's fields, not just its id: payments live in Iceberg, not in an online store, and
 the API's 422 names any field the model got wrong.
 
 **`search_handbook`, the RAG tool.** The question is embedded with the RAG pipeline's own
 pinned model and searched with its own `search()`, so it is matched exactly as the golden
-questions are ([`context/stores.py:132`](../../api/src/fraudstream_api/context/stores.py#L132)).
+questions are ([`context/stores.py:160`](../../api/src/fraudstream_api/context/stores.py#L160)).
 Each hit comes back with its chunk id, which the agent must cite. The tool's description
 tells the model what it covers: policies, playbooks, fraud patterns, model cards and
 feature definitions.
 
-The server's readiness checks both APIs ([`fraudstream_mcp/risk_server.py:56`](../../mcp_servers/src/fraudstream_mcp/risk_server.py#L56)).
+The server's readiness checks both APIs ([`fraudstream_mcp/risk_server.py:69`](../../mcp_servers/src/fraudstream_mcp/risk_server.py#L69)).
 It is deployed exactly like `fraud-context`: Helm, rolling update, rollback on failure,
 2–3 replicas ([`mcp/fraud-risk.yaml:14`](../../k8s/mcp/fraud-risk.yaml#L14)).
 
@@ -71,7 +71,7 @@ It is deployed exactly like `fraud-context`: Helm, rolling update, rollback on f
 | The global model config | [`agents/risk-agent.yaml:27`](../../k8s/agents/risk-agent.yaml#L27) |
 | Its prompt, from MLflow through a ConfigMap | [`agents/risk-agent.yaml:28`](../../k8s/agents/risk-agent.yaml#L28) |
 | Exactly two tools, by name | [`agents/risk-agent.yaml:38`](../../k8s/agents/risk-agent.yaml#L38) |
-| Sandboxed on the agent fleet | [`agents/risk-agent.yaml:19`](../../k8s/agents/risk-agent.yaml#L19), [`agents/risk-agent.yaml:50`](../../k8s/agents/risk-agent.yaml#L50) |
+| Sandboxed on the agent fleet | [`agents/risk-agent.yaml:19`](../../k8s/agents/risk-agent.yaml#L19), [`agents/risk-agent.yaml:51`](../../k8s/agents/risk-agent.yaml#L51) |
 
 The gateway's tool policy gives the `risk-agent` key `fraud-risk` only
 ([`mcp/secrets.yaml:106`](../../k8s/mcp/secrets.yaml#L106)), so it can't see the context
@@ -136,7 +136,7 @@ pass ([`cicd/deploy_agent.sh:94`](../../cicd/deploy_agent.sh#L94)):
 ## Its eval questions
 
 Two of the six eval questions are the risk agent's
-([`fraudstream_agents/evals.py:48`](../../agents/src/fraudstream_agents/evals.py#L48)). The
+([`fraudstream_agents/evals.py:50`](../../agents/src/fraudstream_agents/evals.py#L50)). The
 truth is read at check time: the model's answer for the same payment from the inference
 API, and the chunks from the context API.
 

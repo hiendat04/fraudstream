@@ -42,7 +42,7 @@ All three agents are sandboxed, so each has such an address, the coordinator's e
 
 ## Setup
 
-Applied by [`agents/install.sh:38`](../../k8s/agents/install.sh#L38), before kagent, whose
+Applied by [`agents/install.sh:29`](../../k8s/agents/install.sh#L29), before kagent, whose
 proxy setting points at it:
 
 | Object | What it does | Where |
@@ -53,7 +53,7 @@ proxy setting points at it:
 | `HTTPRoute` `mcp-tools` | the MCP gateway's host, passed on unchanged | [`agents/a2a-gateway.yaml:146`](../../k8s/agents/a2a-gateway.yaml#L146) |
 | `AgentgatewayPolicy` `a2a-gateway` | on the Gateway: the caller as `consumer` on metrics, traces to Jaeger | [`agents/a2a-policy.yaml:1`](../../k8s/agents/a2a-policy.yaml#L1) |
 | `AgentgatewayPolicy` `agents` | on the route `agents`: key, allow-list, rate limit | [`agents/a2a-policy.yaml:40`](../../k8s/agents/a2a-policy.yaml#L40) |
-| Keys | one per caller from Vault, and the gateway's list of hashes with each caller's allowed paths | [`agents/install.sh:31`](../../k8s/agents/install.sh#L31), [`agents/secrets.yaml:94`](../../k8s/agents/secrets.yaml#L94) |
+| Keys | one per caller from Vault, and the gateway's list of hashes with each caller's allowed paths | [`agents/install.sh:22`](../../k8s/agents/install.sh#L22), [`agents/secrets.yaml:94`](../../k8s/agents/secrets.yaml#L94) |
 
 The second route exists because the proxy setting also catches the specialists' tool
 calls: the MCP gateway's address is inside the cluster too. Passing them on unchanged
@@ -76,7 +76,7 @@ keeps the MCP gateway's own keys and tool policy exactly as they are
 `k8s/agents/check.sh` proves the policy: 401 without a key, 403 for an agent off the
 key's list, 200 for one on it, and the card pointing at the gateway. For the coordinator:
 200 with the check's key and a card named `coordinator_agent`, 403 with its own key
-([`agents/check.sh:118`](../../k8s/agents/check.sh#L118)).
+([`agents/check.sh:110`](../../k8s/agents/check.sh#L110)).
 
 ![The check's A2A gateway section](../../images/multi_agents/05-a2a-gateway-check.png)
 

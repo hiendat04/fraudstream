@@ -57,13 +57,13 @@ flowchart LR
 
 | Part | What it does | Where |
 |---|---|---|
-| Substrate's install | its CRDs, control plane, router, atelet on every node, a six-node Valkey cluster for its state, and RustFS for the snapshots | [`agents/substrate.sh:28`](../../k8s/agents/substrate.sh#L28) |
-| RustFS's keys | made once in Vault, in place of the chart's default login | [`agents/substrate.sh:21`](../../k8s/agents/substrate.sh#L21), [`k8s/agents/substrate-secrets.yaml`](../../k8s/agents/substrate-secrets.yaml) |
-| Valkey after a restart | the 0.0.9 chart remembers pod IPs, so each node is made to announce its current one and the nodes meet again | [`agents/substrate.sh:36`](../../k8s/agents/substrate.sh#L36) |
+| Substrate's install | its CRDs, control plane, router, atelet on every node, a six-node Valkey cluster for its state, and RustFS for the snapshots | [`agents/substrate.sh:26`](../../k8s/agents/substrate.sh#L26) |
+| RustFS's keys | made once in Vault, in place of the chart's default login | [`agents/substrate.sh:18`](../../k8s/agents/substrate.sh#L18), [`k8s/agents/substrate-secrets.yaml`](../../k8s/agents/substrate-secrets.yaml) |
+| Valkey after a restart | the 0.0.9 chart remembers pod IPs, so each node is made to announce its current one and the nodes meet again | [`agents/substrate.sh:34`](../../k8s/agents/substrate.sh#L34) |
 | kagent pointed at it | `controller.substrate` | [`agents/kagent-values.yaml:51`](../../k8s/agents/kagent-values.yaml#L51) |
 | The worker pool | `substrateWorkerPool`: three workers, each with gVisor in its image (`ateom-gvisor`), so no node needs a runtime installed | [`agents/kagent-values.yaml:58`](../../k8s/agents/kagent-values.yaml#L58) |
 | The three agents | `SandboxAgent`, with `workerPoolRef: kagent-default` | [`agents/coordinator-agent.yaml:47`](../../k8s/agents/coordinator-agent.yaml#L47), [`agents/context-agent.yaml:51`](../../k8s/agents/context-agent.yaml#L51), [`agents/risk-agent.yaml:51`](../../k8s/agents/risk-agent.yaml#L51) |
-| Installed before kagent | its controller connects to Substrate at start | [`agents/install.sh:43`](../../k8s/agents/install.sh#L43) |
+| Installed before kagent | its controller connects to Substrate at start | [`agents/install.sh:34`](../../k8s/agents/install.sh#L34) |
 
 ![The coordinator, context, risk and risk-agent-b agents, each with Substrate's lock](../../images/agent_fleet/01-kagent-sandbox-agents.png)
 
@@ -96,10 +96,10 @@ kagent's Agent Substrate page shows both:
 **A new prompt is a new version.** A session restored from a golden snapshot keeps the
 prompt the snapshot was taken with. So [`k8s/agents/apply.sh`](../../k8s/agents/apply.sh)
 writes the prompt's MLflow version into the agent as `PROMPT_VERSION`
-([`agents/apply.sh:11`](../../k8s/agents/apply.sh#L11)): a new prompt changes the agent,
+([`agents/apply.sh:10`](../../k8s/agents/apply.sh#L10)): a new prompt changes the agent,
 kagent makes a new template, and Substrate takes a new golden snapshot. The CI deploy waits
 for that snapshot before it asks the eval questions
-([`cicd/deploy_agent.sh:33`](../../cicd/deploy_agent.sh#L33)).
+([`cicd/deploy_agent.sh:29`](../../cicd/deploy_agent.sh#L29)).
 
 ## Many agents on few workers
 

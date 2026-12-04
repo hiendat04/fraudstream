@@ -61,7 +61,7 @@ messages, so no extra consumer is needed.
 | The stream, created at start-up | `infra/memgraph/init.sh:14` |
 | Message → `MERGE` query | `src/fraudstream/graph/payments_transform.py:15`, `:30` |
 | The three ring counts | `src/fraudstream/graph/ring.py:22` |
-| Memgraph and Memgraph Lab | `docker-compose.yml:369`, `:403` |
+| Memgraph and Memgraph Lab | `docker-compose.yml:375`, `:409` |
 
 ![SHOW STREAMS: the payments stream reads Kafka and is running](../../images/memgraph/01-lab-stream-running.png)
 
@@ -107,7 +107,7 @@ the largest crowd on one of its IPs. A ring device has tens of thousands of cust
 |---|---|
 | The daily build | `src/fraudstream/jobs/gold/transactions.py:1308`, written by `src/fraudstream/jobs/gold/offline_features.py:313` |
 | The `device` entity and its feature view | `feature_store/feature_repo/definitions.py:32`, `:177` |
-| Training reads the device from silver | `ml/src/fraudstream_ml/dataset.py:41`, `:87` |
+| Training reads the device from silver | `ml/src/fraudstream_ml/dataset.py:41`, `:95` |
 | Three counts plus `device_features_available` = 55 inputs | `ml/src/fraudstream_ml/features.py:56` |
 | The inference API takes an optional `device_id` | `api/src/fraudstream_api/inference/schemas.py:22` |
 

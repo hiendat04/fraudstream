@@ -54,11 +54,11 @@ jobs never fight over the container's memory
 
 | Task | What it does | Reads | Writes | What stops it |
 |---|---|---|---|---|
-| `ingest.generate_raw_source` ([`dags/raw_to_bronze.py:35`](../../airflow/dags/raw_to_bronze.py#L35)) | Generates one CSV per day, plus the labels | the generator config | `raw/offline_transactions/`, `raw/transaction_labels/` in MinIO; the manifest | the generator fails |
-| `ingest.verify_source_manifest` ([`dags/raw_to_bronze.py:49`](../../airflow/dags/raw_to_bronze.py#L49)) | Checks every file in the manifest exists in MinIO and isn't empty | the manifest, MinIO | nothing | a missing or empty file; file count differs from the quality summary; zero rows ([`orchestration/validation.py:24`](../../src/fraudstream/orchestration/validation.py#L24)) |
-| `ingest.ingest_bronze` ([`dags/raw_to_bronze.py:58`](../../airflow/dags/raw_to_bronze.py#L58)) | Loads the CSVs into Bronze as they are | raw CSVs | `iceberg.bronze.raw_transactions`; newest day in PostgreSQL | the Spark job fails |
-| `validate.reconcile_bronze` ([`dags/raw_to_bronze.py:81`](../../airflow/dags/raw_to_bronze.py#L81)) | Re-reads the source and Bronze and compares them | raw CSVs, Bronze | the Bronze validation report | the job fails |
-| `validate.publish_validated_bronze` ([`dags/raw_to_bronze.py:97`](../../airflow/dags/raw_to_bronze.py#L97)) | Publishes the Bronze asset | the report | the asset | report not passed; Bronze rows ≠ source rows; a source file missing from Bronze ([`orchestration/validation.py:79`](../../src/fraudstream/orchestration/validation.py#L79)) |
+| `ingest.generate_raw_source` ([`dags/raw_to_bronze.py:49`](../../airflow/dags/raw_to_bronze.py#L49)) | Generates one CSV per day, plus the labels | the generator config | `raw/offline_transactions/`, `raw/transaction_labels/` in MinIO; the manifest | the generator fails |
+| `ingest.verify_source_manifest` ([`dags/raw_to_bronze.py:63`](../../airflow/dags/raw_to_bronze.py#L63)) | Checks every file in the manifest exists in MinIO and isn't empty | the manifest, MinIO | nothing | a missing or empty file; file count differs from the quality summary; zero rows ([`orchestration/validation.py:24`](../../src/fraudstream/orchestration/validation.py#L24)) |
+| `ingest.ingest_bronze` ([`dags/raw_to_bronze.py:78`](../../airflow/dags/raw_to_bronze.py#L78)) | Loads the CSVs into Bronze as they are | raw CSVs | `iceberg.bronze.raw_transactions`; newest day in PostgreSQL | the Spark job fails |
+| `validate.reconcile_bronze` ([`dags/raw_to_bronze.py:102`](../../airflow/dags/raw_to_bronze.py#L102)) | Re-reads the source and Bronze and compares them | raw CSVs, Bronze | the Bronze validation report | the job fails |
+| `validate.publish_validated_bronze` ([`dags/raw_to_bronze.py:118`](../../airflow/dags/raw_to_bronze.py#L118)) | Publishes the Bronze asset | the report | the asset | report not passed; Bronze rows ≠ source rows; a source file missing from Bronze ([`orchestration/validation.py:79`](../../src/fraudstream/orchestration/validation.py#L79)) |
 
 ## DP2: Bronze → Silver → Gold
 
@@ -81,7 +81,7 @@ jobs never fight over the container's memory
 | `ingest.verify_core_gold_ready` ([`dags/offline_features.py:32`](../../airflow/dags/offline_features.py#L32)) | Repeats DP2's last check | the Gold and Silver summaries | nothing | same as DP2's publish check |
 | `ingest.build_offline_features` ([`dags/offline_features.py:43`](../../airflow/dags/offline_features.py#L43)) | Computes point-in-time rolling features | Gold facts | `iceberg.gold.feat_*`; newest 7 days in PostgreSQL | the Spark job fails |
 | `ingest.build_transaction_labels` ([`dags/offline_features.py:59`](../../airflow/dags/offline_features.py#L59)) | Loads the fraud labels for training | raw labels | `iceberg.gold.transaction_labels` | the Spark job fails |
-| `validate.publish_validated_features` ([`dags/offline_features.py:79`](../../airflow/dags/offline_features.py#L79)) | Publishes the features asset, which starts the feature store load | the feature and Gold summaries | the asset | a feature table missing; the features were built from a different number of facts than Gold holds ([`orchestration/validation.py:173`](../../src/fraudstream/orchestration/validation.py#L173)) |
+| `validate.publish_validated_features` ([`dags/offline_features.py:79`](../../airflow/dags/offline_features.py#L79)) | Publishes the features asset, which starts the feature store load | the feature and Gold summaries | the asset | a feature table missing; the features were built from a different number of facts than Gold holds ([`orchestration/validation.py:177`](../../src/fraudstream/orchestration/validation.py#L177)) |
 
 A check logs the counts it compared, and a failed check names the numbers that
 disagree, so the log alone says what went wrong. Here is the Silver check on
@@ -101,7 +101,7 @@ and the rows it quarantined. The check passes only when those add up exactly.
 `fraudstream_lakehouse_maintenance` runs at 02:00. `compact_tables` merges the
 small files that Flink and the feature builds leave, then `expire_snapshots`
 drops the old snapshots so the replaced files can be deleted
-([`dags/lakehouse_maintenance.py:52`](../../airflow/dags/lakehouse_maintenance.py#L52)).
+([`dags/lakehouse_maintenance.py:48`](../../airflow/dags/lakehouse_maintenance.py#L48)).
 [Data Storage](04_data_storage.md#compaction) has the measurements.
 
 ![The maintenance DAG: compact_tables, then expire_snapshots](../../images/airflow/lakehouse_maintenance_graph.png)

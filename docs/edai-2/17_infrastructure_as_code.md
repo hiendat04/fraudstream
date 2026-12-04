@@ -55,7 +55,7 @@ stack has its own state, so destroying the cluster can never touch the network.
 |---|---|---|
 | `bootstrap` | the APIs, the state bucket, a $250 monthly budget with alerts at 50%, 90% and 100% | [`dev/bootstrap/main.tf:19`](../../infra/terraform/envs/dev/bootstrap/main.tf#L19), [`dev/bootstrap/main.tf:39`](../../infra/terraform/envs/dev/bootstrap/main.tf#L39) |
 | `registry` | Artifact Registry: keeps each image's 5 latest versions, deletes anything older than 30 days | [`modules/registry/main.tf:3`](../../infra/terraform/modules/registry/main.tf#L3) | always |
-| `network` | the VPC, one subnet with ranges for pods and services, the gateway's static IP | [`modules/network/main.tf:6`](../../infra/terraform/modules/network/main.tf#L6), [`dev/network/main.tf:11`](../../infra/terraform/envs/dev/network/main.tf#L11) |
+| `network` | the VPC, one subnet with ranges for pods and services, the gateway's static IP | [`modules/network/main.tf:6`](../../infra/terraform/modules/network/main.tf#L6), [`dev/network/main.tf:10`](../../infra/terraform/envs/dev/network/main.tf#L10) |
 | `gke` | a zonal cluster and a node pool of 2 × e2-highmem-2 | [`modules/gke/main.tf:16`](../../infra/terraform/modules/gke/main.tf#L16), [`modules/gke/main.tf:56`](../../infra/terraform/modules/gke/main.tf#L56), [`dev/gke/main.tf:18`](../../infra/terraform/envs/dev/gke/main.tf#L18) |
 | `platform-vm` | the e2-highmem-4 VM with a 200 GB disk, its two firewall rules, the model bucket, Jenkins's rights to push and deploy | [`dev/platform-vm/main.tf:9`](../../infra/terraform/envs/dev/platform-vm/main.tf#L9), [`modules/vm/main.tf:13`](../../infra/terraform/modules/vm/main.tf#L13), [`dev/platform-vm/main.tf:34`](../../infra/terraform/envs/dev/platform-vm/main.tf#L34) |
 
@@ -66,7 +66,7 @@ stack has its own state, so destroying the cluster can never touch the network.
   between them ([`dev/gke/main.tf:1`](../../infra/terraform/envs/dev/gke/main.tf#L1)).
 - **[`infra/terraform/tf.sh`](../../infra/terraform/tf.sh) runs one stack** with the settings from
   `.env`. It opens SSH only to the engineer's current IP
-  ([`terraform/tf.sh:23`](../../infra/terraform/tf.sh#L23)).
+  ([`terraform/tf.sh:22`](../../infra/terraform/tf.sh#L22)).
 
 The state bucket holds one folder per stack:
 
@@ -133,15 +133,15 @@ local stack:
 [`k8s/gke/up.sh`](../../k8s/gke/up.sh) runs the same scripts that build the local kind cluster.
 [`k8s/gke/env.sh`](../../k8s/gke/env.sh) reads the cluster, the gateway IP, the registry and the
 VM's address from Terraform's outputs. From these it sets the domain, `<gateway IP>.sslip.io`
-([`gke/env.sh:17`](../../k8s/gke/env.sh#L17)). The steps are:
+([`gke/env.sh:16`](../../k8s/gke/env.sh#L16)). The steps are:
 
-1. **A tunnel to the VM's Vault** ([`gke/up.sh:13`](../../k8s/gke/up.sh#L13)), so the cluster's
+1. **A tunnel to the VM's Vault** ([`gke/up.sh:12`](../../k8s/gke/up.sh#L12)), so the cluster's
    keys go into the Vault the cluster reads.
 2. **The VM's stores, under the names pods use**
    ([`gke/up.sh:26`](../../k8s/gke/up.sh#L26)). [`k8s/gke/vm_services.sh`](../../k8s/gke/vm_services.sh)
    gives each store a Service without a selector, plus an EndpointSlice pointing at the VM's IP.
    A pod still connects to `postgres:5432` or `mlflow:5000`, as it does on kind
-   ([`gke/vm_services.sh:20`](../../k8s/gke/vm_services.sh#L20)).
+   ([`gke/vm_services.sh:15`](../../k8s/gke/vm_services.sh#L15)).
 3. **The platform**: cert-manager, External Secrets, KEDA, Knative, Kourier, KServe and NGINX
    ([`k8s/bootstrap.sh`](../../k8s/bootstrap.sh)), then observability and the LLMs
    ([`gke/up.sh:33`](../../k8s/gke/up.sh#L33)).
@@ -150,7 +150,7 @@ VM's address from Terraform's outputs. From these it sets the domain, `<gateway 
    `DEPLOY_ALL` build then deploys the APIs, the MCP servers and the agents.
 
 The cluster has two nodes with 4 vCPU between them for about 100 pods. So on GKE,
-[`k8s/cluster.sh:40`](../../k8s/cluster.sh#L40) trims each installer's CPU and memory requests
+[`k8s/cluster.sh:37`](../../k8s/cluster.sh#L37) trims each installer's CPU and memory requests
 to what [`k8s/gke/requests/`](../../k8s/gke/requests/) sets. The two nodes run at about 1.7 of
 their 1.93 allocatable CPU:
 
@@ -171,7 +171,7 @@ can read only that namespace's paths in the VM's Vault
 ![Every ExternalSecret synced from the VM's Vault](../../images/iac/13-external-secrets-synced.png)
 
 The LLMs run on the cluster: Qwen3-4B, Qwen3-1.7B and their routers behind the LLM gateway
-([`k8s/llm/install.sh:36`](../../k8s/llm/install.sh#L36)):
+([`k8s/llm/install.sh:33`](../../k8s/llm/install.sh#L33)):
 
 ![The LLM pods on GKE](../../images/iac/14-llm-pods.png)
 
@@ -183,9 +183,9 @@ The four agents run sandboxed under Agent Substrate
 ## The gateway: one IP for everything
 
 NGINX's Service is a LoadBalancer on the static IP
-([`k8s/bootstrap.sh:113`](../../k8s/bootstrap.sh#L113)), so Google makes one network load
+([`k8s/bootstrap.sh:96`](../../k8s/bootstrap.sh#L96)), so Google makes one network load
 balancer for ports 80 and 443. The traffic policy is `Local`
-([`gke/nginx-ingress-values.yaml:15`](../../k8s/gke/nginx-ingress-values.yaml#L15)). Only the
+([`gke/nginx-ingress-values.yaml:13`](../../k8s/gke/nginx-ingress-values.yaml#L13)). Only the
 node that runs NGINX passes the health check, so the red mark on the other node is expected.
 NGINX sees the client's real IP, which the rate limit needs:
 
@@ -198,7 +198,7 @@ certificate from the cluster's own CA:
 ![The Ingresses in fraudstream-apis, all on the gateway IP](../../images/iac/17-gateway-ingresses.png)
 
 The VM's UIs reach NGINX the same way the stores reach pods. Each is mapped into
-`fraudstream-apis` with its host port ([`gke/vm_services.sh:34`](../../k8s/gke/vm_services.sh#L34)),
+`fraudstream-apis` with its host port ([`gke/vm_services.sh:29`](../../k8s/gke/vm_services.sh#L29)),
 and gets an Ingress in [`k8s/gke/vm-ingress.yaml`](../../k8s/gke/vm-ingress.yaml).
 - **UIs without a login of their own** sit behind the gateway login.
 - **UIs with their own login** keep only that one. A second browser login on the same site

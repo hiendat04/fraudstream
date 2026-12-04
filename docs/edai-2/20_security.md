@@ -33,7 +33,7 @@ flowchart LR
 Vault runs in Docker Compose next to the stores, not in the cluster: the stores start before
 kind and need their passwords first, and deleting the cluster must not delete Vault's data.
 It serves TLS from its own small CA ([`infra/vault/tls.sh`](../../infra/vault/tls.sh)) and
-turns on the audit log at start ([`vault/init.sh:26`](../../infra/vault/init.sh#L26)).
+turns on the audit log at start ([`vault/init.sh:24`](../../infra/vault/init.sh#L24)).
 
 ## Where each secret lives
 
@@ -59,10 +59,10 @@ namespace only the LLM keys ([`policies/k8s-llm.hcl:1`](../../infra/vault/polici
 
 | Reader | Login | Where |
 |---|---|---|
-| People and their scripts | userpass, the user `operator` | [`vault/init.sh:28`](../../infra/vault/init.sh#L28) |
-| Every policy, written from its file | | [`vault/configure.sh:28`](../../infra/vault/configure.sh#L28) |
-| Jenkins, Airflow | an AppRole each | [`vault/configure.sh:33`](../../infra/vault/configure.sh#L33) |
-| Each namespace | Kubernetes login with its ServiceAccount `vault-secrets`, checked by the cluster's API server | [`vault/configure.sh:44`](../../infra/vault/configure.sh#L44) |
+| People and their scripts | userpass, the user `operator` | [`vault/init.sh:26`](../../infra/vault/init.sh#L26) |
+| Every policy, written from its file | | [`vault/configure.sh:27`](../../infra/vault/configure.sh#L27) |
+| Jenkins, Airflow | an AppRole each | [`vault/configure.sh:32`](../../infra/vault/configure.sh#L32) |
+| Each namespace | Kubernetes login with its ServiceAccount `vault-secrets`, checked by the cluster's API server | [`vault/configure.sh:43`](../../infra/vault/configure.sh#L43) |
 
 ![Vault's policies, one per reader](../../images/security/02-vault-policies.png)
 
@@ -85,7 +85,7 @@ hash reaches a gateway ([`llm/secrets.yaml:105`](../../k8s/llm/secrets.yaml#L105
 **Docker Compose.** Every secret in `docker-compose.yml` is written as
 `${POSTGRES_PASSWORD:?run . infra/vault/env.sh …}`, with no fallback. Sourcing
 [`infra/vault/env.sh`](../../infra/vault/env.sh) reads them from Vault into the shell
-([`vault/env.sh:15`](../../infra/vault/env.sh#L15)); without it, Compose stops instead of
+([`vault/env.sh:14`](../../infra/vault/env.sh#L14)); without it, Compose stops instead of
 starting with a known password.
 
 **Jenkins.** It logs in with its AppRole, and each credential is a Vault path read when a
@@ -111,11 +111,11 @@ the platform's secrets reach Compose through `env.sh` on the VM.
 ## Making and rotating keys
 
 A new key is made in Vault once, with check-and-set 0, so running an install again never
-replaces it, and the key is never printed ([`vault/new-key.sh:21`](../../infra/vault/new-key.sh#L21)).
+replaces it, and the key is never printed ([`vault/new-key.sh:20`](../../infra/vault/new-key.sh#L20)).
 Every LLM, MCP and A2A key is made this way by its install
-([`llm/install.sh:51`](../../k8s/llm/install.sh#L51), [`mcp/install.sh:28`](../../k8s/mcp/install.sh#L28),
-[`agents/install.sh:31`](../../k8s/agents/install.sh#L31)). Rotating writes a new version
-checked against the current one ([`vault/rotate-key.sh:15`](../../infra/vault/rotate-key.sh#L15)).
+([`llm/install.sh:50`](../../k8s/llm/install.sh#L50), [`mcp/install.sh:27`](../../k8s/mcp/install.sh#L27),
+[`agents/install.sh:22`](../../k8s/agents/install.sh#L22)). Rotating writes a new version
+checked against the current one ([`vault/rotate-key.sh:14`](../../infra/vault/rotate-key.sh#L14)).
 External Secrets syncs it within a minute, and the gateway lets the new key in and refuses
 the old one, with nothing redeployed.
 
@@ -124,7 +124,7 @@ the old one, with nothing redeployed.
 ## Known limits
 
 - **RustFS's keys reach Substrate's chart as `--set` values**
-  ([`agents/substrate.sh:32`](../../k8s/agents/substrate.sh#L32)): the 0.0.9 chart takes them
+  ([`agents/substrate.sh:30`](../../k8s/agents/substrate.sh#L30)): the 0.0.9 chart takes them
   no other way, so they sit in its pod spec in plain text.
 - **On GKE, Vault is the platform VM's**, restored from a local snapshot. `session.sh up` and
   `resume` then run [`vault/to-cloud.sh`](../../infra/vault/to-cloud.sh), which writes every

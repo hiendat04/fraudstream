@@ -46,24 +46,24 @@ Defined once in [`feature_store/feature_repo/definitions.py`](../../feature_stor
 and registered by `feast apply` in a SQL registry in PostgreSQL
 ([`feature_repo/feature_store.yaml:5`](../../feature_store/feature_repo/feature_store.yaml#L5)).
 The offline store is Spark over the Iceberg catalog
-([`feature_repo/feature_store.yaml:15`](../../feature_store/feature_repo/feature_store.yaml#L15)),
+([`feature_repo/feature_store.yaml:18`](../../feature_store/feature_repo/feature_store.yaml#L18)),
 the online store Redis, whose keys expire after 91 days
 ([`feature_repo/feature_store.yaml:10`](../../feature_store/feature_repo/feature_store.yaml#L10)).
 
 | Feature view | Features | TTL | Source | Where |
 |---|---|---|---|---|
-| `customer_rolling_features` | 10: counts, sums, averages, distinct merchants and declines over 7 and 30 days | 31 days | Gold `feat_customer_rolling` | [`feature_repo/definitions.py:98`](../../feature_store/feature_repo/definitions.py#L98) |
-| `customer_orders_90d_features` | 1: `total_orders_90d` | 91 days | Gold `feat_customer_total_orders_90d` | [`feature_repo/definitions.py:119`](../../feature_store/feature_repo/definitions.py#L119) |
-| `merchant_risk_features` | 12: counts, amounts, fraud rate, declines, burst ratio | 31 days | Gold `feat_merchant_risk_rolling` | [`feature_repo/definitions.py:129`](../../feature_store/feature_repo/definitions.py#L129) |
-| `customer_features_5m_stream` | 8, one 5-minute window | 1 hour | push source, landing table | [`feature_repo/definitions.py:183`](../../feature_store/feature_repo/definitions.py#L183) |
-| `merchant_features_5m_stream` | 8, one 5-minute window | 1 hour | push source, landing table | [`feature_repo/definitions.py:202`](../../feature_store/feature_repo/definitions.py#L202) |
+| `customer_rolling_features` | 10: counts, sums, averages, distinct merchants and declines over 7 and 30 days | 31 days | Gold `feat_customer_rolling` | [`feature_repo/definitions.py:123`](../../feature_store/feature_repo/definitions.py#L123) |
+| `customer_orders_90d_features` | 1: `total_orders_90d` | 91 days | Gold `feat_customer_total_orders_90d` | [`feature_repo/definitions.py:144`](../../feature_store/feature_repo/definitions.py#L144) |
+| `merchant_risk_features` | 12: counts, amounts, fraud rate, declines, burst ratio | 31 days | Gold `feat_merchant_risk_rolling` | [`feature_repo/definitions.py:154`](../../feature_store/feature_repo/definitions.py#L154) |
+| `customer_features_5m_stream` | 8, one 5-minute window | 1 hour | push source, landing table | [`feature_repo/definitions.py:222`](../../feature_store/feature_repo/definitions.py#L222) |
+| `merchant_features_5m_stream` | 8, one 5-minute window | 1 hour | push source, landing table | [`feature_repo/definitions.py:241`](../../feature_store/feature_repo/definitions.py#L241) |
 
 A TTL matches what a feature's name promises: a 30-day count older than 31 days no longer
 describes "the last 30 days". The stream views' 1 hour is above Flink's 40-minute
 allowed lateness, so a late correction is still joinable. Gold's daily snapshots are
 timestamped at the start of the day they cover but only known once it closes, so each
 batch source adds one day to its timestamp
-([`feature_repo/definitions.py:37`](../../feature_store/feature_repo/definitions.py#L37)),
+([`feature_repo/definitions.py:45`](../../feature_store/feature_repo/definitions.py#L45)),
 and the point-in-time join never hands a snapshot to a payment that couldn't have seen it.
 
 ![feast apply registering all five feature views](../../images/feature_store/01-feast-apply-registers-feature-views.png)
@@ -82,16 +82,16 @@ so Redis is refreshed exactly when Gold has new, checked features.
 | `validate.publish_materialized_features` | reads the summary, checks the online store answered real reads, then publishes the asset `feature_store/materialized` | [`dags/feature_store_materialize.py:61`](../../airflow/dags/feature_store_materialize.py#L61), [`orchestration/validation.py:249`](../../src/fraudstream/orchestration/validation.py#L249) |
 
 **How it stays incremental.** [`fraudstream_feast/materialize.py`](../../feature_store/src/fraudstream_feast/materialize.py)
-splits the views by their stored watermark ([`fraudstream_feast/materialize.py:39`](../../feature_store/src/fraudstream_feast/materialize.py#L39)).
+splits the views by their stored watermark ([`fraudstream_feast/materialize.py:40`](../../feature_store/src/fraudstream_feast/materialize.py#L40)).
 A view that has one resumes with `materialize_incremental`, from its watermark to the
-run's date ([`fraudstream_feast/materialize.py:77`](../../feature_store/src/fraudstream_feast/materialize.py#L77)).
+run's date ([`fraudstream_feast/materialize.py:78`](../../feature_store/src/fraudstream_feast/materialize.py#L78)).
 A view that has never been materialized gets one full window first
-([`fraudstream_feast/materialize.py:73`](../../feature_store/src/fraudstream_feast/materialize.py#L73)):
+([`fraudstream_feast/materialize.py:74`](../../feature_store/src/fraudstream_feast/materialize.py#L74)):
 Feast's own fallback for a new view is `now - ttl`, which for this historical dataset
 sits after the data and would load nothing. The summary records each view's mode and its
-watermark before and after ([`fraudstream_feast/materialize.py:84`](../../feature_store/src/fraudstream_feast/materialize.py#L84)),
+watermark before and after ([`fraudstream_feast/materialize.py:85`](../../feature_store/src/fraudstream_feast/materialize.py#L85)),
 and a spot check reads five real customers and merchants back from Redis for every batch
-view ([`fraudstream_feast/materialize.py:106`](../../feature_store/src/fraudstream_feast/materialize.py#L106)):
+view ([`fraudstream_feast/materialize.py:107`](../../feature_store/src/fraudstream_feast/materialize.py#L107)):
 a watermark can move while Redis stays empty.
 
 ![The asset chain ending in feature_store/materialized](../../images/feature_store/08-airflow-asset-graph-feature-store-materialized.png)
@@ -139,9 +139,9 @@ and collects rows into micro-batches. Each flush writes both stores
   ([`fraudstream_feast/stream_push.py:168`](../../feature_store/src/fraudstream_feast/stream_push.py#L168)).
   Feast's Spark offline store can write only parquet, csv, json or avro, never Iceberg,
   so this half is a plain Spark write into the same table the push source reads for
-  training ([`feature_repo/definitions.py:159`](../../feature_store/feature_repo/definitions.py#L159)).
+  training ([`feature_repo/definitions.py:198`](../../feature_store/feature_repo/definitions.py#L198)).
   The tables are created before the first append
-  ([`fraudstream_feast/spark.py:167`](../../feature_store/src/fraudstream_feast/spark.py#L167)).
+  ([`fraudstream_feast/spark.py:170`](../../feature_store/src/fraudstream_feast/spark.py#L170)).
 
 **No window is lost.** Kafka's auto-commit is off
 ([`fraudstream_feast/stream_push.py:224`](../../feature_store/src/fraudstream_feast/stream_push.py#L224)),
@@ -151,9 +151,9 @@ A job stopped halfway through a flush replays the batch. A flush happens every 3
 or at 10,000 rows, and every flush is one Iceberg commit, not one per record.
 
 **Deployed** as the Compose service `feast-stream-push`, from its own image
-([`docker-compose.yml:369`](../../docker-compose.yml#L369), [`feature_store/Dockerfile`](../../feature_store/Dockerfile)),
+([`docker-compose.yml:422`](../../docker-compose.yml#L422), [`feature_store/Dockerfile`](../../feature_store/Dockerfile)),
 with its logins from Vault. Jenkins restarts it on a new commit and checks it stays up
-([`Jenkinsfile:244`](../../Jenkinsfile#L244)); see [15_ci_cd.md](15_ci_cd.md#the-stream-feature-jobs).
+([`Jenkinsfile:256`](../../Jenkinsfile#L256)); see [15_ci_cd.md](15_ci_cd.md#the-stream-feature-jobs).
 
 ![feast-stream-push flushing batches to Redis and Iceberg](../../images/feature_store/02-stream-push-job-flushing-batches.png)
 

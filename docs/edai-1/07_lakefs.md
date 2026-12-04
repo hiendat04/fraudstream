@@ -97,16 +97,16 @@ falling back to MinIO. Both kinds of client use it:
 
 ## Setting up lakeFS
 
-**1. The service.** [`docker-compose.yml:236`](../../docker-compose.yml#L236)
+**1. The service.** [`docker-compose.yml:242`](../../docker-compose.yml#L242)
 runs `treeverse/lakefs:1.88.0` on port 18000:
 
-- [`docker-compose.yml:246`](../../docker-compose.yml#L246): its metadata goes in lakeFS's built-in
+- [`docker-compose.yml:252`](../../docker-compose.yml#L252): its metadata goes in lakeFS's built-in
   key-value store. That's the only store with which lakeFS creates the first
   admin from its settings at start-up, so nobody has to click through a setup page.
-- [`docker-compose.yml:250`](../../docker-compose.yml#L250): its files go to MinIO, with path-style
+- [`docker-compose.yml:256`](../../docker-compose.yml#L256): its files go to MinIO, with path-style
   addresses, as MinIO needs.
-- [`docker-compose.yml:234`](../../docker-compose.yml#L234): `minio-bucket-init` creates the `lakefs` bucket.
-- [`docker-compose.yml:260`](../../docker-compose.yml#L260): the volume is mounted on the `lakefs`
+- [`docker-compose.yml:240`](../../docker-compose.yml#L240): `minio-bucket-init` creates the `lakefs` bucket.
+- [`docker-compose.yml:266`](../../docker-compose.yml#L266): the volume is mounted on the `lakefs`
   user's home folder. The image runs as that user, not as root, and the home
   folder is the one place it can write.
 
@@ -115,7 +115,7 @@ runs `treeverse/lakefs:1.88.0` on port 18000:
 - [`infra/vault/seed.sh:68`](../../infra/vault/seed.sh#L68) makes the admin's
   access key and secret (`secret/platform/lakefs`) and lakeFS's encryption key
   (`secret/compose/lakefs`).
-- [`infra/vault/env.sh:30`](../../infra/vault/env.sh#L30) exports them for Compose.
+- [`infra/vault/env.sh:29`](../../infra/vault/env.sh#L29) exports them for Compose.
 - [`infra/vault/policies/airflow.hcl:17`](../../infra/vault/policies/airflow.hcl#L17)
   lets Airflow read `platform/lakefs` as its `lakefs` connection.
 - [`airflow/include/fraudstream_airflow/dag_helpers.py:23`](../../airflow/include/fraudstream_airflow/dag_helpers.py#L23)

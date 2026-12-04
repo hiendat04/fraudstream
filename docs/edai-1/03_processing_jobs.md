@@ -36,14 +36,14 @@ flowchart LR
 
 Iceberg keeps all 650 million rows. PostgreSQL only serves the dashboards and
 the API, so each job copies just a recent window into it
-([`warehouse.py:299`](../../src/fraudstream/jobs/warehouse.py#L299)). This keeps
+([`warehouse.py:282`](../../src/fraudstream/jobs/warehouse.py#L282)). This keeps
 the database small and the copy quick. The window sizes are Airflow Variables
 (`fraudstream_postgres_days_*`), so all three DAGs share them.
 
 ![The Bronze to Silver to Gold DAG](../../images/airflow/bronze_to_silver_gold_graph.png)
 
 Each Spark task is a `BashOperator` built by
-[`spark_job_command`](../../airflow/include/fraudstream_airflow/dag_helpers.py#L83),
+[`spark_job_command`](../../airflow/include/fraudstream_airflow/dag_helpers.py#L95),
 for example [`build_silver`](../../airflow/dags/bronze_to_silver_gold.py#L43).
 Its log in Airflow is the job's own output, ending with the summary of rows read
 and written.
@@ -173,7 +173,7 @@ From 2025-07-01 the source files have four extra columns: `device_id`,
 first loaded with the year-one (v1) files only. The year-two (v2) files were
 then appended. Before writing, the job compares the incoming columns with the
 table's
-([`evolve_table_schema`, `ingest_transactions.py:401`](../../src/fraudstream/jobs/bronze/ingest_transactions.py#L401)):
+([`evolve_table_schema`, `ingest_transactions.py:404`](../../src/fraudstream/jobs/bronze/ingest_transactions.py#L404)):
 
 - **A new column** is added with `ALTER TABLE … ADD COLUMNS`. Iceberg only
   changes the table's metadata, so no old file is rewritten.
@@ -242,7 +242,7 @@ out, and each table is on one line.
 
 **Gold** (`jobs.gold.transactions --core-only --from-date 2026-03-03`, 2 h 37 m).
 It builds the star schema from the newest 120 days of Silver
-([`transactions.py:546`](../../src/fraudstream/jobs/gold/transactions.py#L546)):
+([`transactions.py:558`](../../src/fraudstream/jobs/gold/transactions.py#L558)):
 
 ```json
 {
@@ -329,7 +329,7 @@ It builds the star schema from the newest 120 days of Silver
 ### How the tuned settings reach Airflow
 
 The Airflow Variable `fraudstream_spark_conf`
-([`variables.json:16`](../../airflow/config/variables.json#L16)) holds the tuned
+([`variables.json:17`](../../airflow/config/variables.json#L17)) holds the tuned
 settings as JSON:
 
 ```json
@@ -337,7 +337,7 @@ settings as JSON:
  "spark.sql.shuffle.partitions": "800", "spark.sql.adaptive.advisoryPartitionSizeInBytes": "128m"}
 ```
 
-[`spark_job_command`](../../airflow/include/fraudstream_airflow/dag_helpers.py#L76)
+[`spark_job_command`](../../airflow/include/fraudstream_airflow/dag_helpers.py#L88)
 turns each entry into a `--spark-conf` flag when the task runs. The
 `spark_conf` in the Gold summary above shows them arriving (those runs came
 before `skewJoin.enabled` was added to the Variable; it is Spark's default
@@ -352,7 +352,7 @@ payments, plus 12,500 sent twice.
 
 ![Source topic: 512,500 messages over 24 partitions](../../images/jobs/online/01_source_topic.png)
 
-The job ([`build_streaming_feature_topology`, `runtime.py:245`](../../src/fraudstream/jobs/flink/runtime.py#L245))
+The job ([`build_streaming_feature_topology`, `runtime.py:242`](../../src/fraudstream/jobs/flink/runtime.py#L242))
 runs in this order:
 
 1. read Kafka;
@@ -382,7 +382,7 @@ stream push job takes the two feature topics into the feature store.
 ### Baseline: throughput
 
 With parallelism 1 and operator chaining off
-([`benchmark profiles`, `transactions.py:200`](../../src/fraudstream/jobs/flink/transactions.py#L200)),
+([`benchmark profiles`, `transactions.py:176`](../../src/fraudstream/jobs/flink/transactions.py#L176)),
 every operator is its own task. This was measured earlier, on a copy of the same
 stream.
 
@@ -395,7 +395,7 @@ rest of the time it waits on the single-threaded chain after it. Pending records
 climb from about 580,000 to almost 1 million, so the job falls further behind.
 
 **The fix:** chaining on and parallelism 4, which are now the defaults
-([`transactions.py:84`](../../src/fraudstream/jobs/flink/transactions.py#L84)).
+([`transactions.py:67`](../../src/fraudstream/jobs/flink/transactions.py#L67)).
 Chaining merges operators that pass records one-to-one into one task, so a
 record isn't serialized again for every operator. Parallelism runs four copies
 of each chain.
@@ -420,7 +420,7 @@ The **watermark** expresses that belief: "newest event time seen, minus a
 delay". An event whose window has already closed, plus an allowed lateness, is
 **too late**. It goes to the late topic `financial_transactions_late` instead of
 being lost
-([`side_output_late_data`, `runtime.py:448`](../../src/fraudstream/jobs/flink/runtime.py#L448)).
+([`side_output_late_data`, `runtime.py:389`](../../src/fraudstream/jobs/flink/runtime.py#L389)).
 
 Two runs used the same job and the same 512,500 messages. Only the watermark
 changed:
@@ -469,7 +469,7 @@ behind it (15:41:22), so late events have about 3.3 hours to arrive.
 
 When an event is late but still within the allowed lateness, Flink fires its
 window again. The second output carries `is_correction: true`
-([`FeatureWindowFunction`, `runtime.py:173`](../../src/fraudstream/jobs/flink/runtime.py#L173)),
+([`FeatureWindowFunction`, `runtime.py:170`](../../src/fraudstream/jobs/flink/runtime.py#L170)),
 and the same window end as the first output, with a later `emitted_at`. The
 stream push job overwrites the window in Redis and appends it to Feast's offline
 table with `created` set to `emitted_at`
@@ -511,12 +511,12 @@ until newer events arrive, so their features come later.
 be too late. Replaying the log in order shows exactly that: 24,891 of 500,000
 events. The measured run had 28%. The likely cause is that the watermark is set
 *after* the source
-([`runtime.py:270`](../../src/fraudstream/jobs/flink/runtime.py#L270)). Each
+([`runtime.py:267`](../../src/fraudstream/jobs/flink/runtime.py#L267)). Each
 source subtask reads six partitions from the backlog in batches. One
 partition's batch can push the subtask's newest event time hours ahead of its
 other partitions, and their events then count as late. Passing the watermark
 strategy to `from_source`
-([line 261](../../src/fraudstream/jobs/flink/runtime.py#L261)) would give each
+([line 261](../../src/fraudstream/jobs/flink/runtime.py#L258)) would give each
 partition its own watermark.
 
 ### Duplicates in the stream
@@ -524,7 +524,7 @@ partition its own watermark.
 2.44% of the messages, 12,500 of 512,500, are sent twice, up to 10 minutes
 apart. The job groups events by `event_id` and keeps the first copy in Flink
 state for 24 hours
-([`DeduplicateTransactionFunction`, `runtime.py:86`](../../src/fraudstream/jobs/flink/runtime.py#L86)).
+([`DeduplicateTransactionFunction`, `runtime.py:83`](../../src/fraudstream/jobs/flink/runtime.py#L83)).
 A later copy goes to `financial_transactions_duplicate`. It's labelled
 `identical_replay` when its contents match the first copy, or
 `duplicate_payload_conflict` when they don't. The state expires on a timer
@@ -548,7 +548,7 @@ duplicate topic, by the sinks chained inside the box.
 ### Window processing
 
 Both feature streams come from one function
-([`_build_feature_window`, `runtime.py:436`](../../src/fraudstream/jobs/flink/runtime.py#L436)):
+([`_build_feature_window`, `runtime.py:377`](../../src/fraudstream/jobs/flink/runtime.py#L377)):
 
 ```python
 features = (
@@ -577,7 +577,7 @@ features = (
 - `allowed_lateness` and `side_output_late_data` together decide what happens
   to a late event. Within 40 minutes it updates the window. After that it goes
   to the late topic
-  ([`LateRecordFunction`, line 220](../../src/fraudstream/jobs/flink/runtime.py#L220)),
+  ([`LateRecordFunction`, line 220](../../src/fraudstream/jobs/flink/runtime.py#L217)),
   so nothing disappears without a record.
 
 The customer window outputs, among others, `txn_count`, `amount_sum`,

@@ -25,7 +25,7 @@ flowchart LR
 
 agentregistry 0.4.0 ([`k8s/versions.sh:22`](../../k8s/versions.sh#L22)) is a Helm
 release in namespace `agentregistry`, installed by
-[`agents/install.sh:79`](../../k8s/agents/install.sh#L79).
+[`agents/install.sh:47`](../../k8s/agents/install.sh#L47).
 
 | Setting | Value | Why | Where |
 |---|---|---|---|
@@ -51,13 +51,13 @@ agent names can't contain hyphens, so `context-agent` in kagent is `contextagent
 
 [`k8s/agents/publish.sh`](../../k8s/agents/publish.sh) downloads `arctl` once and keeps it
 only if its SHA-256 matches the one its release publishes
-([`agents/publish.sh:15`](../../k8s/agents/publish.sh#L15)). Then it applies
-`registry.yaml` through a port-forward ([`agents/publish.sh:31`](../../k8s/agents/publish.sh#L31)).
+([`agents/publish.sh:14`](../../k8s/agents/publish.sh#L14)). Then it applies
+`registry.yaml` through a port-forward ([`agents/publish.sh:30`](../../k8s/agents/publish.sh#L30)).
 `arctl apply` writes each record as it is in the file, so it is safe to run again.
 
 It runs at two moments:
 
-- at the end of the install ([`agents/install.sh:82`](../../k8s/agents/install.sh#L82));
+- at the end of the install ([`agents/install.sh:83`](../../k8s/agents/install.sh#L83));
 - in Jenkins, after an agent's eval questions pass and its prompt is promoted to
   production ([`cicd/deploy_agent.sh:94`](../../cicd/deploy_agent.sh#L94)). An agent
   that fails its questions is rolled back and never reaches the catalog.

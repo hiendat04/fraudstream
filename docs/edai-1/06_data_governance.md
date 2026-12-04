@@ -109,11 +109,11 @@ docker compose exec airflow-scheduler bash -c 'PYTHONPATH=/opt/airflow/project/d
 Three things make that work:
 
 - **Its own Python environment.** The Airflow image installs DataHub's
-  client into it ([`airflow/Dockerfile:25`](../../airflow/Dockerfile#L25)), so
+  client into it ([`airflow/Dockerfile:34`](../../airflow/Dockerfile#L34)), so
   its dependencies never clash with Airflow's.
 - **The address of DataHub.** `DATAHUB_GMS_URL` points the container at the
   metadata service on the host
-  ([`docker-compose.yml:44`](../../docker-compose.yml#L44)).
+  ([`docker-compose.yml:45`](../../docker-compose.yml#L45)).
 - **The files the publisher reads.** The sync copies the contracts and the
   PostgreSQL schema file into the deploy folder, next to the code
   ([`cicd/sync_airflow.sh:13`](../../cicd/sync_airflow.sh#L13)).
@@ -236,7 +236,7 @@ sit on Silver and two on Gold
 
 Gold was built from 2026-03-03 onwards, so it covers the newest Silver rows,
 not all 650 million. The Gold job records how many Silver rows it read
-([`gold/transactions.py:551`](../../src/fraudstream/jobs/gold/transactions.py#L551)),
+([`gold/transactions.py:561`](../../src/fraudstream/jobs/gold/transactions.py#L561)),
 and the grain check compares the facts with that number
 ([`model.py:586`](../../datahub/src/fraudstream_datahub/model.py#L586)).
 

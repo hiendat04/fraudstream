@@ -78,30 +78,30 @@ secret is refused.
 
 | Rule | How | Where |
 |---|---|---|
-| Test every branch | 11 suites in parallel, each in its own environment; a coverage gate fails a suite under 90% | [`Jenkinsfile:33`](../../Jenkinsfile#L33), [`cicd/test.sh:16`](../../cicd/test.sh#L16) |
-| Deploy only the deploy branch, only what changed | `deploying(paths)` diffs the paths against the last successful build | [`Jenkinsfile:320`](../../Jenkinsfile#L320) |
+| Test every branch | 11 suites in parallel, each in its own environment; a coverage gate fails a suite under 90% | [`Jenkinsfile:38`](../../Jenkinsfile#L38), [`cicd/test.sh:16`](../../cicd/test.sh#L16) |
+| Deploy only the deploy branch, only what changed | `deploying(paths)` diffs the paths against the last successful build | [`Jenkinsfile:344`](../../Jenkinsfile#L344) |
 | Deploy everything on demand | the `DEPLOY_ALL` parameter | [`Jenkinsfile:17`](../../Jenkinsfile#L17) |
-| One build at a time, every image tagged with its commit | `disableConcurrentBuilds()`, `TAG` = the short commit | [`Jenkinsfile:13`](../../Jenkinsfile#L13), [`Jenkinsfile:25`](../../Jenkinsfile#L25) |
+| One build at a time, every image tagged with its commit | `disableConcurrentBuilds()`, `TAG` = the short commit | [`Jenkinsfile:13`](../../Jenkinsfile#L13), [`Jenkinsfile:31`](../../Jenkinsfile#L31) |
 | No secret in the code | Jenkins logs in to Vault with an AppRole, and each credential is a Vault path, bound only inside the step that uses it | [`cicd/jenkins/jenkins.yaml:17`](../../cicd/jenkins/jenkins.yaml#L17), [`cicd/jenkins/jenkins.yaml:36`](../../cicd/jenkins/jenkins.yaml#L36) |
 
 ## The RAG data pipeline
 
-Every push runs the `rag` tests ([`Jenkinsfile:43`](../../Jenkinsfile#L43)): 128 tests at
+Every push runs the `rag` tests ([`Jenkinsfile:49`](../../Jenkinsfile#L49)): 128 tests at
 99.7% coverage, and first the pinned embedding model is fetched and checked against its
 hashes ([`cicd/test.sh:19`](../../cicd/test.sh#L19)).
 
 On the deploy branch, when the RAG code, its DAG, the Airflow image or the DataHub contract
-changed, the `RAG pipeline` stage ([`Jenkinsfile:209`](../../Jenkinsfile#L209)):
+changed, the `RAG pipeline` stage ([`Jenkinsfile:221`](../../Jenkinsfile#L221)):
 
 | Step | What it does | Where |
 |---|---|---|
-| Build | the Airflow image, which embeds one sentence with the pinned model, so a broken pin or wheel fails here | [`Jenkinsfile:214`](../../Jenkinsfile#L214) |
-| Copy the handbook | from git to `s3a://fraudstream/rag/handbook`, with MinIO's login from Vault | [`Jenkinsfile:219`](../../Jenkinsfile#L219) |
-| Check the image Airflow runs | yellow when Airflow still runs an older image: recreating it would kill running tasks, so a person does it | [`Jenkinsfile:232`](../../Jenkinsfile#L232) |
-| Run the DAG and wait | `fraudstream_rag_index`, up to 30 minutes; the build fails unless the run succeeds, golden questions included | [`Jenkinsfile:238`](../../Jenkinsfile#L238), [`cicd/run_dag.sh`](../../cicd/run_dag.sh) |
+| Build | the Airflow image, which embeds one sentence with the pinned model, so a broken pin or wheel fails here | [`Jenkinsfile:226`](../../Jenkinsfile#L226) |
+| Copy the handbook | from git to `s3a://fraudstream/rag/handbook`, with MinIO's login from Vault | [`Jenkinsfile:231`](../../Jenkinsfile#L231) |
+| Check the image Airflow runs | yellow when Airflow still runs an older image: recreating it would kill running tasks, so a person does it | [`Jenkinsfile:244`](../../Jenkinsfile#L244) |
+| Run the DAG and wait | `fraudstream_rag_index`, up to 30 minutes; the build fails unless the run succeeds, golden questions included | [`Jenkinsfile:250`](../../Jenkinsfile#L250), [`cicd/run_dag.sh`](../../cicd/run_dag.sh) |
 
 The DAG files reach Airflow through the `Airflow pipelines` stage, which syncs them and
-fails on any import error ([`Jenkinsfile:180`](../../Jenkinsfile#L180)).
+fails on any import error ([`Jenkinsfile:192`](../../Jenkinsfile#L192)).
 
 ![The rag tests on a feature branch](../../images/rag/03-jenkins-tests.png)
 
@@ -112,16 +112,16 @@ fails on any import error ([`Jenkinsfile:180`](../../Jenkinsfile#L180)).
 ## The MCP servers and the agents
 
 The MCP servers deploy before the agents that use them
-([`Jenkinsfile:267`](../../Jenkinsfile#L267)): the image `fraudstream-mcp:<commit>` is built,
+([`Jenkinsfile:279`](../../Jenkinsfile#L279)): the image `fraudstream-mcp:<commit>` is built,
 both servers are upgraded with Helm, a rolling update rolled back on failure, and
 `k8s/mcp/check.sh` checks every gateway rule. A failure here stops the agent stages.
 
 | Stage | Runs when these change | Where |
 |---|---|---|
-| MCP servers | the servers, their image, values or the chart | [`Jenkinsfile:2`](../../Jenkinsfile#L2), [`Jenkinsfile:267`](../../Jenkinsfile#L267) |
-| Context agent (pulls data) | its prompt or YAML, the shared agent code, or the MCP servers | [`Jenkinsfile:274`](../../Jenkinsfile#L274) |
-| Risk agent | its prompt or YAML, the shared agent code, or the MCP servers | [`Jenkinsfile:285`](../../Jenkinsfile#L285) |
-| Coordinator agent | its prompt or YAML, either specialist, or the MCP servers; then the kagent UI through the gateway | [`Jenkinsfile:296`](../../Jenkinsfile#L296) |
+| MCP servers | the servers, their image, values or the chart | [`Jenkinsfile:2`](../../Jenkinsfile#L2), [`Jenkinsfile:279`](../../Jenkinsfile#L279) |
+| Context agent (pulls data) | its prompt or YAML, the shared agent code, or the MCP servers | [`Jenkinsfile:286`](../../Jenkinsfile#L286) |
+| Risk agent | its prompt or YAML, the shared agent code, or the MCP servers | [`Jenkinsfile:299`](../../Jenkinsfile#L299) |
+| Coordinator agent | its prompt or YAML, either specialist, or the MCP servers; then the kagent UI through the gateway | [`Jenkinsfile:318`](../../Jenkinsfile#L318) |
 
 ### The system prompt from a prompt registry
 
@@ -141,16 +141,16 @@ ConfigMap rendered from that version ([`agents/context-agent.yaml:28`](../../k8s
 
 Each agent stage runs [`cicd/deploy_agent.sh <agent>`](../../cicd/deploy_agent.sh):
 
-1. Register the prompt from git and point `candidate` at it ([`cicd/deploy_agent.sh:89`](../../cicd/deploy_agent.sh#L89)).
+1. Register the prompt from git and point `candidate` at it ([`cicd/deploy_agent.sh:88`](../../cicd/deploy_agent.sh#L88)).
 2. Render `@candidate` into the ConfigMap and apply the agent
-   ([`cicd/deploy_agent.sh:55`](../../cicd/deploy_agent.sh#L55)).
+   ([`cicd/deploy_agent.sh:50`](../../cicd/deploy_agent.sh#L50)).
 3. Wait until kagent runs it: the agent's new golden snapshot taken
-   ([`cicd/deploy_agent.sh:40`](../../cicd/deploy_agent.sh#L40)).
-4. Ask the agent's eval questions ([`cicd/deploy_agent.sh:59`](../../cicd/deploy_agent.sh#L59)).
+   ([`cicd/deploy_agent.sh:35`](../../cicd/deploy_agent.sh#L35)).
+4. Ask the agent's eval questions ([`cicd/deploy_agent.sh:58`](../../cicd/deploy_agent.sh#L58)).
 5. On a pass, `production` moves to the candidate and the agent is published to
    agentregistry ([`cicd/deploy_agent.sh:93`](../../cicd/deploy_agent.sh#L93)). On a fail,
    the production prompt and the last good Agent YAML go back, `candidate` is dropped, and
-   the build fails ([`cicd/deploy_agent.sh:62`](../../cicd/deploy_agent.sh#L62)).
+   the build fails ([`cicd/deploy_agent.sh:61`](../../cicd/deploy_agent.sh#L61)).
 
 **A broken prompt is rolled back.** The context agent's prompt was replaced with one that
 answers from memory, and its customer tool taken out. Its eval questions failed and the
@@ -179,13 +179,13 @@ passed:
 
 The Flink job and the Feast stream push job write the streaming features to the offline and
 online stores ([05_feature_store_pipelines.md](05_feature_store_pipelines.md)). Every push
-runs the `feature_store` tests, the push job's included ([`Jenkinsfile:38`](../../Jenkinsfile#L38)),
-and the `root` suite, which tests the Flink job's code ([`Jenkinsfile:35`](../../Jenkinsfile#L35)).
+runs the `feature_store` tests, the push job's included ([`Jenkinsfile:44`](../../Jenkinsfile#L44)),
+and the `root` suite, which tests the Flink job's code ([`Jenkinsfile:41`](../../Jenkinsfile#L41)).
 
 On the deploy branch, when the push job's code, the feature repo or the shared code changed,
-the `Stream push job` stage ([`Jenkinsfile:244`](../../Jenkinsfile#L244)) copies the code to
+the `Stream push job` stage ([`Jenkinsfile:256`](../../Jenkinsfile#L256)) copies the code to
 the folder the service runs from, restarts `fraudstream-feast-stream-push`, and fails unless it
-is still running 30 seconds later with no restart ([`Jenkinsfile:258`](../../Jenkinsfile#L258)).
+is still running 30 seconds later with no restart ([`Jenkinsfile:270`](../../Jenkinsfile#L270)).
 Kafka offsets are committed only after a flush, so a restart loses no window.
 
 In the run above the stage is yellow: the push job was not running at the time, so its code

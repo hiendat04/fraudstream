@@ -31,7 +31,7 @@ flowchart LR
 ## Setup
 
 [`k8s/mcp/install.sh`](../../k8s/mcp/install.sh) makes the keys, then applies two files
-([`mcp/install.sh:28`](../../k8s/mcp/install.sh#L28), [`mcp/install.sh:33`](../../k8s/mcp/install.sh#L33)):
+([`mcp/install.sh:27`](../../k8s/mcp/install.sh#L27), [`mcp/install.sh:33`](../../k8s/mcp/install.sh#L33)):
 
 | Object | What it does | Where |
 |---|---|---|
@@ -77,7 +77,7 @@ Each key's entry holds only its hash, the consumer's name and the servers it may
 | Inside the cluster only | Service `ClusterIP`, no Ingress | agents run in the cluster; nothing outside needs the tools, so nothing is exposed | [`mcp/gateway.yaml:18`](../../k8s/mcp/gateway.yaml#L18) |
 | Routes from its own namespace only | `allowedRoutes: Same` | a route created elsewhere can't attach itself to the MCP gateway | [`mcp/gateway.yaml:38`](../../k8s/mcp/gateway.yaml#L38) |
 | A key on every call | `apiKeyAuthentication`, `mode: Strict` | no key or a wrong one gets 401; nothing is anonymous | [`mcp/policy.yaml:12`](../../k8s/mcp/policy.yaml#L12) |
-| A key per consumer | `context-agent`, `risk-agent`, `mcp-check`, made once in Vault | the gateway knows who calls, so limits, metrics and traces are per agent, and one key can be replaced alone | [`mcp/install.sh:28`](../../k8s/mcp/install.sh#L28) |
+| A key per consumer | `context-agent`, `risk-agent`, `mcp-check`, made once in Vault | the gateway knows who calls, so limits, metrics and traces are per agent, and one key can be replaced alone | [`mcp/install.sh:27`](../../k8s/mcp/install.sh#L27) |
 | Only hashes at the gateway | `keyHash: sha256:…` | reading the gateway's Secret gives away no key | [`mcp/secrets.yaml:105`](../../k8s/mcp/secrets.yaml#L105) |
 | A tool policy per key | `mcp.tool.target in apiKey.servers` | each agent sees and calls only its own tools. A small model given fewer tools picks the right one more often, and a prompt injection reaching the risk agent can't read customer data | [`mcp/policy.yaml:49`](../../k8s/mcp/policy.yaml#L49) |
 | A rate limit per consumer | 120 requests a minute, keyed on `apiKey.consumer` | one runaway agent can't starve the others. A throttled call gets HTTP 200 with a JSON-RPC error, as MCP requires | [`mcp/policy.yaml:16`](../../k8s/mcp/policy.yaml#L16) |

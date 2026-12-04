@@ -51,7 +51,7 @@ Every API counts and times its requests in one ASGI middleware, the probes left 
 ([`fraudstream_api/metrics.py:27`](../../api/src/fraudstream_api/metrics.py#L27)), and
 serves them on port 9000, which the gateway never routes to
 ([`fraudstream_api/metrics.py:58`](../../api/src/fraudstream_api/metrics.py#L58)). The
-context API adds it like the others ([`context/app.py:53`](../../api/src/fraudstream_api/context/app.py#L53)).
+context API adds it like the others ([`context/app.py:55`](../../api/src/fraudstream_api/context/app.py#L55)).
 
 | Metric | What it gives | Where |
 |---|---|---|
@@ -83,7 +83,7 @@ network and pod restarts, then CPU, memory and network by namespace
 
 **Logs.** The APIs write one JSON object per line, and a line written during a request
 carries its `trace_id` ([`fraudstream_api/logs.py:21`](../../api/src/fraudstream_api/logs.py#L21),
-[`k8s/Dockerfile.context:44`](../../k8s/Dockerfile.context#L44)). Fluent Bit tails the
+[`k8s/Dockerfile.context:47`](../../k8s/Dockerfile.context#L47)). Fluent Bit tails the
 containers of the APIs, the model, the gateway and Kubeflow
 ([`observability/fluent-bit-values.yaml:5`](../../k8s/observability/fluent-bit-values.yaml#L5))
 and ships them to one Elasticsearch node, which deletes them after 3 days
@@ -119,7 +119,7 @@ counted apart. The dashboard is **FraudStream · LLM**
 
 Time to first token is measured only for streamed replies, so the LLM check sends one
 streamed request, and then fails unless every panel of the dashboard has data
-([`llm/check.sh:61`](../../k8s/llm/check.sh#L61)).
+([`llm/check.sh:59`](../../k8s/llm/check.sh#L59)).
 
 During a benchmark run:
 
@@ -167,9 +167,9 @@ check reads each pod's tool address at start.
 
 A daily DAG, [`airflow/dags/drift_monitoring.py`](../../airflow/dags/drift_monitoring.py),
 compares the model's live inputs with its training data without waiting for labels
-([`dags/drift_monitoring.py:41`](../../airflow/dags/drift_monitoring.py#L41)), pushes the PSI
+([`dags/drift_monitoring.py:44`](../../airflow/dags/drift_monitoring.py#L44)), pushes the PSI
 to Prometheus through the Pushgateway, and starts a training run on Kubeflow when the inputs
-moved ([`dags/drift_monitoring.py:61`](../../airflow/dags/drift_monitoring.py#L61),
+moved ([`dags/drift_monitoring.py:64`](../../airflow/dags/drift_monitoring.py#L64),
 [`fraudstream_monitoring/retrain.py:69`](../../monitoring/src/fraudstream_monitoring/retrain.py#L69)).
 
 ![Drift found, retrain started](../../images/observability/13-airflow-drift-dag-retrain.png)
