@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install the whole Kubernetes platform on GKE with the same installers as kind.
-# Needs the VM up (Ansible done) and `vault login -method=userpass username=operator`.
+# Needs the VM up (Ansible done).
 # Vault calls go to the VM's Vault over an SSH tunnel: the one External Secrets reads. Safe to rerun.
 #   ./k8s/gke/up.sh
 set -euo pipefail
@@ -15,11 +15,10 @@ ssh -f -N -M -S "$tunnel" -o ExitOnForwardFailure=yes -L "18200:$VM_IP:8200" "${
 trap 'ssh -S "$tunnel" -O exit "${vm[@]}" 2>/dev/null' EXIT
 # The cert names localhost, so the tunnel end verifies like the local Vault.
 export VAULT_ADDR=https://localhost:18200 VAULT_CACERT=$PWD/infra/vault/tls/ca.crt
-# The VM's Vault only knows the tokens in its snapshot, so log in again here.
-# The token stays in this shell; ~/.vault-token is untouched.
+# The VM's Vault only knows the tokens in its snapshot, so the snapshot's root token makes a
+# short-lived operator token there.
 if ! vault token lookup >/dev/null 2>&1; then
-  echo "    the VM's Vault doesn't know your token: log in to it"
-  VAULT_TOKEN=$(vault login -token-only -method=userpass username=operator)
+  VAULT_TOKEN=$(VAULT_TOKEN=$(jq -r .root_token ~/.fraudstream/vault-init.json) vault token create -policy=operator -ttl=4h -field=token)
   export VAULT_TOKEN
 fi
 

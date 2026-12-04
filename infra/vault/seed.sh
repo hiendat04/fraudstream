@@ -54,6 +54,8 @@ export GATEWAY_PASSWORD HTPASSWD
 put platform/gateway "$(jq -n '{conn_type: "http", login: env.GATEWAY_USER, password: env.GATEWAY_PASSWORD}')"
 put platform/gateway-htpasswd "$(jq -n '{htpasswd: env.HTPASSWD}')"
 put ci/github "$(jq -n '{username: env.GITHUB_USER, token: env.GITHUB_TOKEN}')"
+WEBHOOK_SECRET=$(random_key); export WEBHOOK_SECRET
+put ci/github-webhook "$(jq -n '{secret: env.WEBHOOK_SECRET}')"
 put compose/jenkins "$(jq -n '{admin_password: env.JENKINS_ADMIN_PASSWORD}')"
 : "${AIRFLOW_FERNET_KEY:=$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')}"
 : "${AIRFLOW_JWT_SECRET:=$(openssl rand -hex 32)}" "${AIRFLOW_API_SECRET_KEY:=$(openssl rand -hex 32)}"

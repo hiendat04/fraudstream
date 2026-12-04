@@ -13,7 +13,7 @@ pipeline {
 
   environment {
     UV_CACHE_DIR = '/var/jenkins_home/uv-cache'
-    DEPLOY_BRANCH = 'feature/e2e-fraudstream-platform'
+    DEPLOY_BRANCH = 'main'
   }
 
   stages {

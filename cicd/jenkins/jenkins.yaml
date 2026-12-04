@@ -19,6 +19,9 @@ unclassified:
       vaultUrl: "https://vault:8200"
       vaultCredentialId: "vault-approle"
       engineVersion: 2
+  gitHubPluginConfig:
+    hookSecretConfigs:
+      - credentialsId: "github-webhook"
 
 credentials:
   system:
@@ -44,6 +47,12 @@ credentials:
               usernameKey: "username"
               passwordKey: "token"
               engineVersion: 2
+          - vaultStringCredentialImpl:
+              scope: GLOBAL
+              id: "github-webhook"
+              path: "secret/ci/github-webhook"
+              vaultKey: "secret"
+              engineVersion: 2
           - vaultUsernamePasswordCredentialImpl:
               scope: GLOBAL
               id: "gateway"
@@ -56,10 +65,25 @@ jobs:
   - script: |
       multibranchPipelineJob('fraudstream') {
         branchSources {
-          git {
-            id('fraudstream')
-            remote('https://github.com/hiendat04/fraudstream.git')
-            credentialsId('github')
+          branchSource {
+            source {
+              github {
+                id('fraudstream')
+                repoOwner('hiendat04')
+                repository('fraudstream')
+                repositoryUrl('https://github.com/hiendat04/fraudstream')
+                configuredByUrl(true)
+                credentialsId('github')
+                traits {
+                  gitHubBranchDiscovery {
+                    strategyId(1)
+                  }
+                  gitHubPullRequestDiscovery {
+                    strategyId(1)
+                  }
+                }
+              }
+            }
           }
         }
         factory {
@@ -87,7 +111,7 @@ jobs:
                   url('https://github.com/hiendat04/fraudstream.git')
                   credentials('github')
                 }
-                branch('feature/e2e-fraudstream-platform')
+                branch('main')
               }
             }
             scriptPath('cicd/jenkins/model-rollout.Jenkinsfile')

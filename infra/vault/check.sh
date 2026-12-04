@@ -49,7 +49,7 @@ server() {
 
 # Every path in Vault, as `infra/vault/policies/` grants them.
 PATHS=(platform/postgres platform/minio platform/pgvector platform/gateway platform/gateway-htpasswd
-  ci/github compose/jenkins compose/airflow llm/benchmark llm/agents llm/risk-agent-b
+  ci/github ci/github-webhook compose/jenkins compose/airflow llm/benchmark llm/agents llm/risk-agent-b
   mcp/context-agent mcp/risk-agent mcp/mcp-check a2a/coordinator-agent a2a/a2a-check
   agents/substrate-rustfs cloud/postgres)
 
@@ -92,7 +92,7 @@ access() {
     expect "$path" set "$(vault kv metadata get -mount=secret "$path" >/dev/null 2>&1 && echo set || echo missing)"
   done
   token=$(approle_login jenkins)
-  reads jenkins "$token" platform/minio platform/gateway ci/github '!platform/postgres' '!llm/agents'
+  reads jenkins "$token" platform/minio platform/gateway ci/github ci/github-webhook '!platform/postgres' '!llm/agents'
   token=$(approle_login airflow)
   reads airflow "$token" platform/postgres platform/minio platform/pgvector platform/gateway '!ci/github'
   token=$(kubernetes_login fraudstream-apis)
@@ -260,7 +260,7 @@ compose() {
     "$(env -i PATH="$PATH" HOME="$HOME" docker compose config --quiet 2>/dev/null && echo started || echo refused)"
 }
 
-JENKINS_CREDENTIALS="minio github gateway"
+JENKINS_CREDENTIALS="minio github github-webhook gateway"
 
 # The audit log's reads of one path by one AppRole in the last 30 min, from the named containers
 # if given (the access check also logs in as each AppRole).
