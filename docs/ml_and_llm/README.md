@@ -2,7 +2,7 @@
 
 A payment flagged by the fraud detection model is held for a fraud analyst, who must
 decide fast why it was flagged and what to do. On top of the data platform
-([`docs/edai-1/`](../edai-1/)), this part trains and serves that model, and gives analysts
+([`docs/data_engineering/`](../data_engineering/)), this part trains and serves that model, and gives analysts
 a copilot: a sandboxed coordinator agent that asks two sandboxed specialists, which answer from the
 same features and model through MCP tools and cite the handbook through RAG. The model
 makes every decision; the agents only report and explain it.
@@ -53,6 +53,6 @@ The ML side (features, training, serving, A/B tests) is drawn in the lower half 
 
 | What | Where |
 |---|---|
-| The data platform | [`docs/edai-1/`](../edai-1/) |
+| The data platform | [`docs/data_engineering/`](../data_engineering/) |
 | The architecture drawings | [`images/architecture/`](../../images/architecture/) |
 | The project overview | [`README.md`](../../README.md) |

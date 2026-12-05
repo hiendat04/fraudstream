@@ -206,44 +206,44 @@ flowchart TB
 
 The purple stages deploy the LLM platform. Jenkins reads every credential from Vault at
 the moment a step uses it. The cloud session is started by hand, when a demo is due:
-Terraform, then Ansible, then the GKE deploy ([17](docs/edai-2/17_infrastructure_as_code.md)).
+Terraform, then Ansible, then the GKE deploy ([17](docs/ml_and_llm/17_infrastructure_as_code.md)).
 
 ## What's inside
 
 | Area | What it does | Docs                                                                                                                                                                                      |
 |---|---|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | **Data engineering** | | |
-| Docker | The batch image in two slim stages with locked dependencies and a non-root user: 13.2 GB → 1.55 GB on disk | [01_docker.md](docs/edai-1/01_docker.md) |
-| Data generation | 663 million offline rows (115 GB of CSV in MinIO) and 512,500 stream events, with skew, schema change, duplicates, late and out-of-order data planted on purpose | [02_data_generator.md](docs/edai-1/02_data_generator.md) |
-| Processing jobs | Spark takes the batch data from Bronze to Silver to Gold, with point-in-time features and labels; Flink dedupes the stream into five-minute windows with a measured watermark. Skew, spill, schema change, duplicates and late events are each handled and measured against a baseline | [03_processing_jobs.md](docs/edai-1/03_processing_jobs.md) |
-| Data storage | Iceberg on MinIO keeps every row, PostgreSQL a recent window; partitioning, compaction and z-order measured in Trino, and an index for each serving lookup | [04_data_storage.md](docs/edai-1/04_data_storage.md) |
-| Orchestration | Three Airflow DAGs linked by validated data assets, each one ingest then validate | [05_data_pipeline_orchestration.md](docs/edai-1/05_data_pipeline_orchestration.md) |
-| Governance | DataHub catalog, each pipeline's lineage, and its checks as assertions | [06_data_governance.md](docs/edai-1/06_data_governance.md) |
-| Raw zone versioning | lakeFS gives the raw CSVs commits and branches: each batch run writes to its own branch and merges into `main` only after its checks, so a stopped run leaves `main` whole | [07_lakefs.md](docs/edai-1/07_lakefs.md) |
-| Integration tests | Testcontainers starts a throwaway lakeFS, and the batch run's real branch, generate, check and merge steps run against it in about a minute | [08_testcontainers.md](docs/edai-1/08_testcontainers.md) |
+| Docker | The batch image in two slim stages with locked dependencies and a non-root user: 13.2 GB → 1.55 GB on disk | [01_docker.md](docs/data_engineering/01_docker.md) |
+| Data generation | 663 million offline rows (115 GB of CSV in MinIO) and 512,500 stream events, with skew, schema change, duplicates, late and out-of-order data planted on purpose | [02_data_generator.md](docs/data_engineering/02_data_generator.md) |
+| Processing jobs | Spark takes the batch data from Bronze to Silver to Gold, with point-in-time features and labels; Flink dedupes the stream into five-minute windows with a measured watermark. Skew, spill, schema change, duplicates and late events are each handled and measured against a baseline | [03_processing_jobs.md](docs/data_engineering/03_processing_jobs.md) |
+| Data storage | Iceberg on MinIO keeps every row, PostgreSQL a recent window; partitioning, compaction and z-order measured in Trino, and an index for each serving lookup | [04_data_storage.md](docs/data_engineering/04_data_storage.md) |
+| Orchestration | Three Airflow DAGs linked by validated data assets, each one ingest then validate | [05_data_pipeline_orchestration.md](docs/data_engineering/05_data_pipeline_orchestration.md) |
+| Governance | DataHub catalog, each pipeline's lineage, and its checks as assertions | [06_data_governance.md](docs/data_engineering/06_data_governance.md) |
+| Raw zone versioning | lakeFS gives the raw CSVs commits and branches: each batch run writes to its own branch and merges into `main` only after its checks, so a stopped run leaves `main` whole | [07_lakefs.md](docs/data_engineering/07_lakefs.md) |
+| Integration tests | Testcontainers starts a throwaway lakeFS, and the batch run's real branch, generate, check and merge steps run against it in about a minute | [08_testcontainers.md](docs/data_engineering/08_testcontainers.md) |
 | **ML and LLM platform** | | |
-| LLM inference platform | Qwen3 on llama.cpp behind llm-d and agentgateway: one in-cluster endpoint with a key, a model allowlist, a rate limit and PII masking on every request | [01_llm_inference_platform.md](docs/edai-2/01_llm_inference_platform.md) |
-| Global model config | One kagent `ModelConfig` points every agent at the LLM gateway, so swapping the model for all agents is one change | [02_global_model_config.md](docs/edai-2/02_global_model_config.md) |
-| Agent registry | agentregistry lists every agent and MCP server, its image, code and tools; published by CI, and it can list but never deploy | [03_agent_registry.md](docs/edai-2/03_agent_registry.md) |
-| RAG pipeline | The handbook, model cards and feature pages, chunked and embedded daily by Airflow into Iceberg and Feast's pgvector store, checked and governed | [04_rag_pipeline.md](docs/edai-2/04_rag_pipeline.md) |
-| Feature store pipelines | Feast with Redis online: Gold's daily snapshots materialized incrementally, and Flink's window features pushed by a stream job | [05_feature_store_pipelines.md](docs/edai-2/05_feature_store_pipelines.md) |
-| Training pipeline | Kubeflow pipeline: Feast features, a split by date, distributed XGBoost on Kubeflow Trainer, and an MLflow version tied to the Iceberg snapshot it trained on | [06_training_pipeline.md](docs/edai-2/06_training_pipeline.md) |
-| ML inference service | The fraud detection model on KServe with the model inside its image, so a pod starts without MLflow or MinIO | [07_ml_inference_service.md](docs/edai-2/07_ml_inference_service.md) |
-| Context API and agent | A FastAPI context API over the online stores, its MCP server, and the context agent with its prompt from MLflow | [08_context_api_and_agent.md](docs/edai-2/08_context_api_and_agent.md) |
-| Risk agent | Scores a payment with the fraud detection model and cites what the handbook says to do | [09_risk_agent.md](docs/edai-2/09_risk_agent.md) |
-| MCP gateway | One entry to both MCP servers: a key and tool policy per agent, rate limits, and every call counted and traced | [10_mcp_gateway.md](docs/edai-2/10_mcp_gateway.md) |
-| A2A gateway | Every agent-to-agent call checked for who calls whom and how often | [11_a2a_gateway.md](docs/edai-2/11_a2a_gateway.md) |
-| Coordinator agent | The analysts' one entry point; asks the two specialists, each conversation in its own sandbox, reachable through the A2A gateway | [12_coordinator_agent.md](docs/edai-2/12_coordinator_agent.md) |
-| Agent fleet | Every conversation with any of the three agents in its own gVisor sandbox on Agent Substrate, restored in about 2 s from a snapshot on three shared workers | [13_agent_fleet.md](docs/edai-2/13_agent_fleet.md) |
-| Validation and verification | Coverage, equivalence and boundary cases, mutation testing, property tests, and a load test against an SLA fixed in advance | [14_validation_and_verification.md](docs/edai-2/14_validation_and_verification.md) |
-| CI/CD | Jenkins tests every branch and deploys each changed part of the deploy branch, credentials from Vault, agents only after their eval questions pass | [15_ci_cd.md](docs/edai-2/15_ci_cd.md) |
-| External routing | NGINX in front of every UI and API: its own domain, HTTPS from a local CA, basic auth and a rate limit | [16_external_routing.md](docs/edai-2/16_external_routing.md) |
-| Infrastructure as code | Terraform for the network, registry, GKE and a VM; Ansible configures and seeds the VM; one command starts and ends a cloud session | [17_infrastructure_as_code.md](docs/edai-2/17_infrastructure_as_code.md) |
-| Observability | Metrics in Prometheus, logs in Elasticsearch, traces in Jaeger, all in Grafana; LLM tokens and PII catches per caller; a daily drift pipeline that retrains on drift | [18_observability.md](docs/edai-2/18_observability.md) |
-| A/B testing | A new model version, LLM version or cheaper agent model takes a weighted share of real traffic and is judged by rules fixed before the test | [19_ab_testing.md](docs/edai-2/19_ab_testing.md) |
-| Security | Every password, key and token in one HashiCorp Vault; each reader logs in as itself and reads only its own, every read audited | [20_security.md](docs/edai-2/20_security.md) |
-| Fraud rings in a graph | Memgraph reads payments from Kafka so the risk agent can ask who shares a device; a daily Spark job turns shared devices into model inputs | [21_memgraph.md](docs/edai-2/21_memgraph.md) |
-| Estimated performance | NannyML estimates the model's recall, precision and ROC AUC every day without labels; it caught v4 missing almost all fraud on data 300 times larger | [22_nannyml.md](docs/edai-2/22_nannyml.md) |
+| LLM inference platform | Qwen3 on llama.cpp behind llm-d and agentgateway: one in-cluster endpoint with a key, a model allowlist, a rate limit and PII masking on every request | [01_llm_inference_platform.md](docs/ml_and_llm/01_llm_inference_platform.md) |
+| Global model config | One kagent `ModelConfig` points every agent at the LLM gateway, so swapping the model for all agents is one change | [02_global_model_config.md](docs/ml_and_llm/02_global_model_config.md) |
+| Agent registry | agentregistry lists every agent and MCP server, its image, code and tools; published by CI, and it can list but never deploy | [03_agent_registry.md](docs/ml_and_llm/03_agent_registry.md) |
+| RAG pipeline | The handbook, model cards and feature pages, chunked and embedded daily by Airflow into Iceberg and Feast's pgvector store, checked and governed | [04_rag_pipeline.md](docs/ml_and_llm/04_rag_pipeline.md) |
+| Feature store pipelines | Feast with Redis online: Gold's daily snapshots materialized incrementally, and Flink's window features pushed by a stream job | [05_feature_store_pipelines.md](docs/ml_and_llm/05_feature_store_pipelines.md) |
+| Training pipeline | Kubeflow pipeline: Feast features, a split by date, distributed XGBoost on Kubeflow Trainer, and an MLflow version tied to the Iceberg snapshot it trained on | [06_training_pipeline.md](docs/ml_and_llm/06_training_pipeline.md) |
+| ML inference service | The fraud detection model on KServe with the model inside its image, so a pod starts without MLflow or MinIO | [07_ml_inference_service.md](docs/ml_and_llm/07_ml_inference_service.md) |
+| Context API and agent | A FastAPI context API over the online stores, its MCP server, and the context agent with its prompt from MLflow | [08_context_api_and_agent.md](docs/ml_and_llm/08_context_api_and_agent.md) |
+| Risk agent | Scores a payment with the fraud detection model and cites what the handbook says to do | [09_risk_agent.md](docs/ml_and_llm/09_risk_agent.md) |
+| MCP gateway | One entry to both MCP servers: a key and tool policy per agent, rate limits, and every call counted and traced | [10_mcp_gateway.md](docs/ml_and_llm/10_mcp_gateway.md) |
+| A2A gateway | Every agent-to-agent call checked for who calls whom and how often | [11_a2a_gateway.md](docs/ml_and_llm/11_a2a_gateway.md) |
+| Coordinator agent | The analysts' one entry point; asks the two specialists, each conversation in its own sandbox, reachable through the A2A gateway | [12_coordinator_agent.md](docs/ml_and_llm/12_coordinator_agent.md) |
+| Agent fleet | Every conversation with any of the three agents in its own gVisor sandbox on Agent Substrate, restored in about 2 s from a snapshot on three shared workers | [13_agent_fleet.md](docs/ml_and_llm/13_agent_fleet.md) |
+| Validation and verification | Coverage, equivalence and boundary cases, mutation testing, property tests, and a load test against an SLA fixed in advance | [14_validation_and_verification.md](docs/ml_and_llm/14_validation_and_verification.md) |
+| CI/CD | Jenkins tests every branch and deploys each changed part of the deploy branch, credentials from Vault, agents only after their eval questions pass | [15_ci_cd.md](docs/ml_and_llm/15_ci_cd.md) |
+| External routing | NGINX in front of every UI and API: its own domain, HTTPS from a local CA, basic auth and a rate limit | [16_external_routing.md](docs/ml_and_llm/16_external_routing.md) |
+| Infrastructure as code | Terraform for the network, registry, GKE and a VM; Ansible configures and seeds the VM; one command starts and ends a cloud session | [17_infrastructure_as_code.md](docs/ml_and_llm/17_infrastructure_as_code.md) |
+| Observability | Metrics in Prometheus, logs in Elasticsearch, traces in Jaeger, all in Grafana; LLM tokens and PII catches per caller; a daily drift pipeline that retrains on drift | [18_observability.md](docs/ml_and_llm/18_observability.md) |
+| A/B testing | A new model version, LLM version or cheaper agent model takes a weighted share of real traffic and is judged by rules fixed before the test | [19_ab_testing.md](docs/ml_and_llm/19_ab_testing.md) |
+| Security | Every password, key and token in one HashiCorp Vault; each reader logs in as itself and reads only its own, every read audited | [20_security.md](docs/ml_and_llm/20_security.md) |
+| Fraud rings in a graph | Memgraph reads payments from Kafka so the risk agent can ask who shares a device; a daily Spark job turns shared devices into model inputs | [21_memgraph.md](docs/ml_and_llm/21_memgraph.md) |
+| Estimated performance | NannyML estimates the model's recall, precision and ROC AUC every day without labels; it caught v4 missing almost all fraud on data 300 times larger | [22_nannyml.md](docs/ml_and_llm/22_nannyml.md) |
 
 ## Novel ideas
 
@@ -251,13 +251,13 @@ Two technologies the platform didn't have, each aimed at a weakness measured on 
 running platform:
 
 - **A graph database finds fraud rings**
-  ([21_memgraph.md](docs/edai-2/21_memgraph.md)). Ten shared devices carry 28.6% of all
+  ([21_memgraph.md](docs/ml_and_llm/21_memgraph.md)). Ten shared devices carry 28.6% of all
   fraud, and a payment on one is 25 times as likely to be fraud. The model never sees a
   device, so it catches only 15% of that fraud. Memgraph, reading from Kafka, shows who
   shares a device to the risk agent, and a daily Spark job turns shared devices and IPs
   into ring features for the model.
 - **Performance estimated before the labels arrive**
-  ([22_nannyml.md](docs/edai-2/22_nannyml.md)). Fraud is confirmed weeks late, so real
+  ([22_nannyml.md](docs/ml_and_llm/22_nannyml.md)). Fraud is confirmed weeks late, so real
   recall is always weeks late. NannyML estimates it daily from the model's own scores.
   On data that grew about 300 times, it showed version 4's recall falling from 28% to an
   estimated 1%, while PSI flagged the same 25 count inputs.
@@ -295,10 +295,10 @@ docker compose --profile orchestration up --build -d \
 ```
 
 Everything else has its own run instructions in the docs above: Spark and Flink
-([03](docs/edai-1/03_processing_jobs.md#run-it)), Trino
-([04](docs/edai-1/04_data_storage.md#lakehouse)), DataHub
-([06](docs/edai-1/06_data_governance.md#setting-up-datahub)), Feast ([05](docs/edai-2/05_feature_store_pipelines.md)) and
-the Kubernetes stack ([06](docs/edai-2/06_training_pipeline.md)). Add `--retain-ui 600` or `--retain-ui forever` to any Spark
+([03](docs/data_engineering/03_processing_jobs.md#run-it)), Trino
+([04](docs/data_engineering/04_data_storage.md#lakehouse)), DataHub
+([06](docs/data_engineering/06_data_governance.md#setting-up-datahub)), Feast ([05](docs/ml_and_llm/05_feature_store_pipelines.md)) and
+the Kubernetes stack ([06](docs/ml_and_llm/06_training_pipeline.md)). Add `--retain-ui 600` or `--retain-ui forever` to any Spark
 job to watch it run and keep its UI open after it finishes, for 10 minutes or until Ctrl+C, or `--flink-ui` to the
 Flink job to watch it run. Stop the services with
 `docker compose down`.
@@ -327,8 +327,8 @@ PYTHONPATH=src python -m unittest discover -s tests/unit -p 'test_*.py'
 ```
 
 The API suites, mutation tests and load test are covered in
-[doc 14](docs/edai-2/14_validation_and_verification.md), and CI runs all of them
-([doc 15](docs/edai-2/15_ci_cd.md)).
+[doc 14](docs/ml_and_llm/14_validation_and_verification.md), and CI runs all of them
+([doc 15](docs/ml_and_llm/15_ci_cd.md)).
 
 ## Repository layout
 
@@ -343,8 +343,8 @@ fraudstream/
 ├── data/                     # Local raw source/stream generator output and job JSON summaries
 ├── datahub/                  # Isolated DataHub runtime, contracts, lineage, and assertions
 ├── docs/                     # Detailed implementation documentation
-│   ├── edai-1/               # Docker, generators, Spark and Flink jobs, storage, Airflow, DataHub, lakeFS, Testcontainers
-│   └── edai-2/               # The ML and LLM platform: features, training, serving, agents, CI/CD, security, Memgraph, NannyML
+│   ├── data_engineering/     # Docker, generators, Spark and Flink jobs, storage, Airflow, DataHub, lakeFS, Testcontainers
+│   └── ml_and_llm/           # The ML and LLM platform: features, training, serving, agents, CI/CD, security, Memgraph, NannyML
 ├── feature_store/            # Isolated Python 3.12 Feast runtime, feature repo, and push job
 ├── flink/                    # Isolated Python 3.12 PyFlink runtime and connector location
 ├── images/                   # Architecture and captured UI evidence

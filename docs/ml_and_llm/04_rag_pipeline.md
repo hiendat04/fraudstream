@@ -150,7 +150,7 @@ first run found all twelve; eleven rank first.
 ## Data governance
 
 The pipeline is governed the same way as the batch pipelines in
-[edai-1/06_data_governance.md](../edai-1/06_data_governance.md): every dataset in the
+[data_engineering/06_data_governance.md](../data_engineering/06_data_governance.md): every dataset in the
 DataHub catalog, the lineage between them, a contract, and checks published as
 assertions.
 

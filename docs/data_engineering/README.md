@@ -33,6 +33,6 @@ This part is the top half of the drawing:
 
 | What | Where |
 |---|---|
-| The ML and LLM platform | [`docs/edai-2/`](../edai-2/) |
+| The ML and LLM platform | [`docs/ml_and_llm/`](../ml_and_llm/) |
 | The architecture drawings | [`images/architecture/`](../../images/architecture/) |
 | The project overview | [`README.md`](../../README.md) |
