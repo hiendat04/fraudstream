@@ -1,5 +1,3 @@
-"""Unit tests for measured Flink watermark latency profiles."""
-
 from __future__ import annotations
 
 import json

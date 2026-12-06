@@ -55,8 +55,6 @@ IDLE_SECONDS = 30.0
 
 
 def count_committed(consumer: Any, topics: Sequence[str]) -> dict[str, int]:
-    """Read every topic to its end and return how many committed records each holds."""
-
     counts = {topic: 0 for topic in topics}
 
     def count(message: Any) -> None:
@@ -95,8 +93,6 @@ def reconcile(counts: dict[str, int], source_records: int) -> dict[str, Any]:
 
 
 def _read_to_end(consumer: Any, topics: Sequence[str], on_message: Callable[[Any], None]) -> None:
-    """Hand each record to `on_message` until every partition of every topic reports its end."""
-
     from confluent_kafka import KafkaError
 
     pending: set[tuple[str, int]] = set()
@@ -149,8 +145,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Write data/flink/topic_counts<suffix>.json."""
-
     args = build_parser().parse_args(argv)
     topics = {role: f"{topic}{args.suffix}" for role, topic in TOPICS_BY_ROLE.items()}
     by_topic = count_committed(_new_consumer(args.bootstrap_servers), list(topics.values()))

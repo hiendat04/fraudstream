@@ -27,8 +27,6 @@ def on_branch(uri: str, run_id: str) -> str:
 
 
 def create_branch(raw_uri: str, run_id: str, *, lakefs_access_key: str, lakefs_secret_key: str) -> str:
-    """Branch the run off the branch `raw_uri` names, usually main."""
-
     repository, source, _ = _split(raw_uri)
     branch = branch_name(run_id)
     try:
@@ -41,8 +39,6 @@ def create_branch(raw_uri: str, run_id: str, *, lakefs_access_key: str, lakefs_s
 
 
 def commit_and_merge(raw_uri: str, run_id: str, *, lakefs_access_key: str, lakefs_secret_key: str) -> str:
-    """Commit what the run wrote and merge it into the branch `raw_uri` names. Returns the merged commit."""
-
     repository, target, _ = _split(raw_uri)
     branch = branch_name(run_id)
     # allow_empty: a rerun that regenerates identical files still commits and merges.

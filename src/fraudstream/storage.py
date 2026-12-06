@@ -1,19 +1,6 @@
-"""Thin object-storage helpers for raw data that no Spark session touches.
+"""Object storage for code without a Spark session, such as the generator's uploads.
 
-`fraudstream.jobs.warehouse` configures *Spark's* view of MinIO (`s3a://`
-URIs consumed by Hadoop's S3A filesystem, wired into a `SparkSession`). This
-module is for code that has no Spark session at all -- the offline generator
-uploading its gzipped daily files, and Bronze reading one file's header (or
-streaming its rows) before Spark reads it. Both reuse
-`fraudstream.jobs.warehouse.WarehouseConfig` for endpoint/credentials, so
-there is one source of truth for MinIO connection settings.
-
-Every function here accepts a URI with one of two schemes:
-- `s3a://bucket/key` -- real MinIO, read/written via `boto3`.
-- `file:///abs/path` -- a local path, read/written via `pathlib`. Unit tests
-  use this so they can exercise the same code paths without a running MinIO,
-  the same way the Iceberg catalog tests use a local `file://` warehouse
-  instead of real MinIO/Postgres (see `fraudstream.jobs.warehouse.IcebergCatalogConfig`).
+Every function takes `s3a://bucket/key` (MinIO, through boto3) or `file:///path` (tests).
 """
 
 from __future__ import annotations
@@ -34,8 +21,6 @@ _FILE_SCHEME = "file://"
 
 
 def parse_s3_uri(uri: str) -> tuple[str, str]:
-    """Split an `s3a://bucket/key/...` URI into `(bucket, key)`."""
-
     if not uri.startswith(_S3_SCHEME):
         raise ValueError(f"Expected an {_S3_SCHEME} URI, got: {uri!r}")
     without_scheme = uri[len(_S3_SCHEME):]
@@ -46,14 +31,10 @@ def parse_s3_uri(uri: str) -> tuple[str, str]:
 
 
 def join_uri(uri: str, *parts: str) -> str:
-    """Join a root URI (either scheme) with one or more path segments."""
-
     return "/".join((uri.rstrip("/"), *parts))
 
 
 def put_text(warehouse: WarehouseConfig, uri: str, text: str) -> None:
-    """Write UTF-8 text to one object, creating/overwriting it."""
-
     if uri.startswith(_FILE_SCHEME):
         path = _local_path(uri)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -65,8 +46,6 @@ def put_text(warehouse: WarehouseConfig, uri: str, text: str) -> None:
 
 
 def get_text(warehouse: WarehouseConfig, uri: str) -> str:
-    """Read one object as UTF-8 text."""
-
     if uri.startswith(_FILE_SCHEME):
         return _local_path(uri).read_text(encoding="utf-8")
 
@@ -105,8 +84,6 @@ def open_text(warehouse: WarehouseConfig, uri: str) -> Iterator[TextIO]:
 
 
 def object_exists(warehouse: WarehouseConfig, uri: str) -> bool:
-    """Return whether one object exists."""
-
     if uri.startswith(_FILE_SCHEME):
         return _local_path(uri).exists()
 
@@ -127,13 +104,7 @@ def object_size(warehouse: WarehouseConfig, uri: str) -> int:
 
 
 def object_size_or_none(warehouse: WarehouseConfig, uri: str) -> int | None:
-    """Return one object's size in bytes, or None if it doesn't exist.
-
-    Unlike `object_size`, this distinguishes "missing" from "exists but
-    empty" (both would otherwise read as `0`) in a single round trip --
-    for a caller that needs both facts, this halves the HEAD requests
-    against `object_exists` + `object_size` back to back.
-    """
+    """None when missing, 0 when empty, in one HEAD request."""
 
     if uri.startswith(_FILE_SCHEME):
         path = _local_path(uri)
@@ -145,11 +116,7 @@ def object_size_or_none(warehouse: WarehouseConfig, uri: str) -> int | None:
 
 
 def list_keys(warehouse: WarehouseConfig, uri_prefix: str, suffix: str | None = None) -> list[str]:
-    """List object URIs under a prefix, optionally filtered by suffix.
-
-    Returns full URIs (same scheme as `uri_prefix`), sorted, so callers can
-    treat the result the way they'd treat a local `Path.glob()` result.
-    """
+    """Full URIs under the prefix, sorted."""
 
     if uri_prefix.startswith(_FILE_SCHEME):
         root = _local_path(uri_prefix)
@@ -180,13 +147,7 @@ def list_keys(warehouse: WarehouseConfig, uri_prefix: str, suffix: str | None = 
 
 
 def delete_prefix(warehouse: WarehouseConfig, uri_prefix: str) -> None:
-    """Delete every object under a prefix, so a regenerated run starts clean.
-
-    Used before writing a fresh set of partitions, so a run with a shorter
-    `days_history` (or otherwise different partition set) than a prior run
-    doesn't leave stale files mixed in -- the same intent the old local
-    `shutil.rmtree` on `schema_version=*` directories had.
-    """
+    """Delete everything under a prefix, so a regenerated run doesn't mix with stale files."""
 
     if uri_prefix.startswith(_FILE_SCHEME):
         root = _local_path(uri_prefix)
@@ -197,9 +158,7 @@ def delete_prefix(warehouse: WarehouseConfig, uri_prefix: str) -> None:
     bucket, _ = parse_s3_uri(uri_prefix)
     client = _client(warehouse, bucket)
     keys = [parse_s3_uri(uri)[1] for uri in list_keys(warehouse, uri_prefix)]
-    # S3's batch-delete API takes up to 1000 keys per call, so a generator
-    # run's worth of partitions (a few hundred files) is one round trip
-    # instead of one DELETE per file.
+    # S3 batch-deletes up to 1000 keys a call: one round trip for a whole run's partitions.
     for batch_start in range(0, len(keys), 1000):
         batch = keys[batch_start : batch_start + 1000]
         client.delete_objects(Bucket=bucket, Delete={"Objects": [{"Key": key} for key in batch]})
@@ -217,8 +176,6 @@ def delete_object(warehouse: WarehouseConfig, uri: str) -> None:
 
 
 def _local_path(uri: str) -> Path:
-    """Resolve a `file://` URI to a local `Path`."""
-
     return Path(uri[len(_FILE_SCHEME):])
 
 
@@ -238,15 +195,7 @@ def _head_object(warehouse: WarehouseConfig, bucket: str, key: str) -> dict[str,
 
 @lru_cache(maxsize=8)
 def _client(warehouse: WarehouseConfig, bucket: str) -> Any:
-    """Build (and cache) a boto3 S3 client pointed at MinIO.
-
-    `WarehouseConfig` is a frozen, hashable dataclass, so this is keyed on
-    its actual endpoint/credentials -- every `storage` call for the same
-    warehouse reuses one client instead of paying boto3's session/credential
-    setup cost per call, which matters here since callers like the offline
-    generator and Bronze's source discovery call into this module once per
-    file, potentially hundreds of times in a single run.
-    """
+    """One cached client per warehouse, instead of paying boto3's setup on every call."""
 
     try:
         import boto3

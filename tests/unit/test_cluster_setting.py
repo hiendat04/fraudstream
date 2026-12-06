@@ -16,7 +16,7 @@ GKE = {
 }
 # The two files allowed to name the kind cluster: the setting itself, and the
 # image step's kind branch. The Jenkins kubeconfig and the session's return to
-# the laptop name it on purpose until the cloud Jenkins replaces them.
+# local name it on purpose until the cloud Jenkins replaces them.
 ALLOWED = ("k8s/cluster.sh", "cicd/ship_image.sh", "cicd/jenkins/kubeconfig.sh", "infra/session.sh")
 
 

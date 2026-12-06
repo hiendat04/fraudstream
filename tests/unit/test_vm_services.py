@@ -1,4 +1,4 @@
-"""On GKE, pods reach the platform VM's stores by the names they use on the laptop."""
+"""On GKE, pods reach the platform VM's stores by the names they use locally."""
 
 from __future__ import annotations
 

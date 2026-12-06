@@ -1,5 +1,3 @@
-"""Tests for the TTL rule and the model's inputs."""
-
 import unittest
 from datetime import UTC, datetime, timedelta
 

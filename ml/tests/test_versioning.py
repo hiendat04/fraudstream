@@ -74,7 +74,6 @@ class VersionedTrainingDataTest(unittest.TestCase):
     def rows_in(self, table: str) -> int:
         return self.spark.table(table).count()
 
-    # ------------------------------------------------------------------
 
     def test_the_first_write_stores_every_row(self):
         table = self.table()

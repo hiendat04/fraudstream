@@ -1,5 +1,3 @@
-"""Unit tests for the streaming feature push job's pure parts."""
-
 from __future__ import annotations
 
 import unittest

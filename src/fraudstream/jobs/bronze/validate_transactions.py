@@ -1,11 +1,8 @@
-"""Validate Bronze transaction Parquet against the raw CSV source.
+"""Check Bronze against the raw CSVs: rows, files, partitions and raw format issues.
 
-This tool is intentionally independent from the ingestion summary. It reads the
-raw source files and the Bronze Parquet output, then verifies that Bronze kept
-the same row coverage, source-file coverage, partition coverage, and raw format
-issues expected from a preservation layer.
+It reads both sides itself rather than trusting the ingestion summary.
 
-Run from the repo root. Credentials come from `. infra/vault/env.sh`. On the laptop:
+Run from the repo root. Credentials come from `. infra/vault/env.sh`. Locally:
 
     PYTHONPATH=src uv run --extra spark --extra storage python -m fraudstream.jobs.bronze.validate_transactions
 
@@ -70,12 +67,7 @@ PARTITION_COLUMNS = ("schema_version", "transaction_date")
 
 @dataclass(frozen=True)
 class BronzeValidationConfig:
-    """Runtime settings for Bronze transaction validation.
-
-    `source_dir` is local -- it only holds the generator's `_manifest.json`
-    evidence file. The raw CSV partitions themselves live in MinIO under
-    `source_uri`; the no-manifest fallback lists that prefix directly.
-    """
+    """`source_dir` holds only the generator's local `_manifest.json`; the CSVs live in MinIO at `source_uri`."""
 
     source_dir: Path = DEFAULT_SOURCE_DIR
     source_uri: str = DEFAULT_SOURCE_URI
@@ -87,30 +79,22 @@ class BronzeValidationConfig:
     postgres: PostgresJdbcConfig = field(default_factory=PostgresJdbcConfig)
 
     def validate(self) -> None:
-        """Raise when the validation inputs are not available."""
-
         if not self.source_dir.exists():
             raise FileNotFoundError(f"source_dir does not exist: {self.source_dir}")
 
     @property
     def bronze_table(self) -> str:
-        """Return the Iceberg-catalog-qualified name of the Bronze table."""
-
         return f"{self.iceberg.catalog_name}.bronze.raw_transactions"
 
 
 @dataclass(frozen=True)
 class SourceValidationStats:
-    """Raw source measurements used for Bronze reconciliation."""
-
     row_count: int
     csv_file_count: int
     partition_count: int
     format_issues: Mapping[str, int]
 
     def to_dict(self) -> dict[str, Any]:
-        """Return JSON-serializable source stats."""
-
         return {
             "row_count": self.row_count,
             "csv_file_count": self.csv_file_count,
@@ -121,8 +105,6 @@ class SourceValidationStats:
 
 @dataclass(frozen=True)
 class BronzeValidationStats:
-    """Bronze Parquet measurements used for source reconciliation."""
-
     row_count: int
     parquet_data_file_count: int
     distinct_source_file_count: int
@@ -131,8 +113,6 @@ class BronzeValidationStats:
     format_issues: Mapping[str, int]
 
     def to_dict(self) -> dict[str, Any]:
-        """Return JSON-serializable Bronze stats."""
-
         return {
             "row_count": self.row_count,
             "parquet_data_file_count": self.parquet_data_file_count,
@@ -145,8 +125,6 @@ class BronzeValidationStats:
 
 @dataclass(frozen=True)
 class BronzeValidationResult:
-    """Result of comparing raw source files to the Bronze Iceberg table."""
-
     source_dir: Path
     source_uri: str
     bronze_table: str
@@ -157,8 +135,6 @@ class BronzeValidationResult:
     completed_at: str
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-serializable validation result."""
-
         return {
             "source_dir": str(self.source_dir),
             "source_uri": self.source_uri,
@@ -172,8 +148,6 @@ class BronzeValidationResult:
 
 
 def validate_bronze_transactions(config: BronzeValidationConfig) -> BronzeValidationResult:
-    """Compare raw source CSV files with Bronze Parquet output."""
-
     config.validate()
     source_files = _discover_source_files(config.source_dir, config.source_uri, config.warehouse)
     source_stats = _collect_source_stats(source_files, config.warehouse)
@@ -207,8 +181,6 @@ def validate_bronze_transactions(config: BronzeValidationConfig) -> BronzeValida
 
 
 def _discover_source_files(source_dir: Path, source_uri: str, warehouse: WarehouseConfig) -> tuple[str, ...]:
-    """Return source CSV file URIs from manifest when available, otherwise list MinIO."""
-
     manifest_path = source_dir / "_manifest.json"
     if manifest_path.exists():
         with manifest_path.open("r", encoding="utf-8") as file:
@@ -228,8 +200,6 @@ def _discover_source_files(source_dir: Path, source_uri: str, warehouse: Warehou
 
 
 def _collect_source_stats(source_files: Sequence[str], warehouse: WarehouseConfig) -> SourceValidationStats:
-    """Collect row, partition, and raw-quality counts directly from CSV files in MinIO."""
-
     row_count = 0
     format_issues = _empty_format_issue_counts()
     partitions: set[tuple[str, str]] = set()
@@ -263,8 +233,6 @@ def _count_source_format_issues(
     has_device_id_column: bool,
     row: Mapping[str, str | None],
 ) -> None:
-    """Increment raw-quality counters for one source row."""
-
     city = row.get("city") or ""
     currency = row.get("currency") or ""
     transaction_status = row.get("transaction_status") or ""
@@ -289,8 +257,6 @@ def _count_source_format_issues(
 
 
 def _collect_bronze_stats(spark: Any, bronze_table: str) -> BronzeValidationStats:
-    """Collect row, partition, and raw-quality counts from the Bronze Iceberg table."""
-
     from pyspark.sql import functions as spark_functions
 
     bronze_dataframe = spark.table(bronze_table)
@@ -365,8 +331,6 @@ def _build_validation_checks(
     source_stats: SourceValidationStats,
     bronze_stats: BronzeValidationStats,
 ) -> dict[str, Any]:
-    """Build pass/fail checks from source and Bronze stats."""
-
     format_issue_checks = {
         name: _comparison_check(source_stats.format_issues[name], bronze_stats.format_issues[name])
         for name in FORMAT_ISSUE_NAMES
@@ -394,8 +358,6 @@ def _build_validation_checks(
 
 
 def _comparison_check(expected: int, actual: int) -> dict[str, Any]:
-    """Return a small expected-vs-actual validation check."""
-
     return {
         "expected": expected,
         "actual": actual,
@@ -404,28 +366,20 @@ def _comparison_check(expected: int, actual: int) -> dict[str, Any]:
 
 
 def _all_checks_passed(checks: Mapping[str, Any]) -> bool:
-    """Return true when every validation check passed."""
-
     return all(_check_passed(check) for check in checks.values())
 
 
 def _check_passed(check: Mapping[str, Any]) -> bool:
-    """Return true for a simple or nested validation check."""
-
     if "passed" in check and isinstance(check["passed"], bool):
         return check["passed"]
     return all(_check_passed(value) for value in check.values() if isinstance(value, Mapping))
 
 
 def _empty_format_issue_counts() -> dict[str, int]:
-    """Return zero counters for all raw-quality checks."""
-
     return {name: 0 for name in FORMAT_ISSUE_NAMES}
 
 
 def _extract_partition_value(uri: str, partition_name: str) -> str:
-    """Extract a partition value such as schema_version from a URI."""
-
     prefix = f"{partition_name}="
     for part in uri.split("/"):
         if part.startswith(prefix):
@@ -434,14 +388,7 @@ def _extract_partition_value(uri: str, partition_name: str) -> str:
 
 
 def _count_bronze_data_files(spark: Any, bronze_table: str) -> int:
-    """Count physical Bronze Parquet data files currently live in the Iceberg table.
-
-    Iceberg's `<table>.files` metadata table lists one row per data file the
-    current table snapshot references -- this is the Iceberg-native
-    replacement for walking the MinIO partition tree with `pathlib.glob`
-    (which can't address an `s3a://` URI), and it's exact where the older
-    `input_file_name()`-distinct approach was only an approximation.
-    """
+    """From Iceberg's `<table>.files` metadata table: one row per data file the current snapshot references."""
 
     return spark.sql(f"SELECT COUNT(*) AS file_count FROM {bronze_table}.files").first()["file_count"]
 
@@ -453,8 +400,6 @@ def _count_bronze_partition_dirs(spark: Any, bronze_table: str) -> int:
 
 
 def _safe_int(value: Any) -> int:
-    """Convert Spark numeric values to plain Python integers."""
-
     return int(value or 0)
 
 
@@ -465,8 +410,6 @@ def _build_spark_session(
     iceberg: IcebergCatalogConfig | None = None,
     postgres: PostgresJdbcConfig | None = None,
 ) -> Any:
-    """Create a Spark session or raise a clear dependency error."""
-
     try:
         from pyspark.sql import SparkSession
     except ImportError as exc:
@@ -485,16 +428,12 @@ def _build_spark_session(
 
 
 def _write_report(result: BronzeValidationResult, report_path: Path) -> None:
-    """Write the validation result as JSON."""
-
     report_path.parent.mkdir(parents=True, exist_ok=True)
     with report_path.open("w", encoding="utf-8") as file:
         json.dump(result.to_dict(), file, indent=2)
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the command-line parser for Bronze validation."""
-
     parser = argparse.ArgumentParser(
         description="Validate the Bronze Iceberg table against raw source CSV files."
     )
@@ -519,8 +458,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run Bronze transaction validation from the command line."""
-
     args = build_parser().parse_args(argv)
     config = BronzeValidationConfig(
         source_dir=args.source_dir,

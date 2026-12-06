@@ -6,8 +6,6 @@ TRAINING_TABLE = "iceberg.ml.training_data"
 
 
 def snapshot_rows(snapshot_id: str, start: str, end: str, *, host: str = "localhost", port: int = 18082):
-    """Every column of every row in [start, end) of one data version."""
-
     import pandas as pd
     import trino
 
@@ -37,8 +35,6 @@ def snapshot_rows(snapshot_id: str, start: str, end: str, *, host: str = "localh
 def prepared_rows(
     snapshot_id: str, start: str, end: str, *, host: str = "localhost", port: int = 18082
 ):
-    """Return the model's inputs for every row in [start, end) of one data version."""
-
     from fraudstream_ml.features import prepare_features
 
     prepared, names = prepare_features(snapshot_rows(snapshot_id, start, end, host=host, port=port))

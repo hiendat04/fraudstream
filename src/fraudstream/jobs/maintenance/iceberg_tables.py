@@ -53,8 +53,6 @@ ZORDER_TEXT_BYTES = 16
 
 
 def table_file_stats(spark: Any, table: str) -> dict[str, int]:
-    """Count the current snapshot's data and delete files, and how big the data files are."""
-
     from pyspark.sql import functions as F
 
     stats = (

@@ -16,15 +16,15 @@ class ModelAnswer:
 
 
 class ModelTimeout(Exception):
-    """The model did not answer in time."""
+    pass
 
 
 class ModelUnavailable(Exception):
-    """The model could not be reached."""
+    pass
 
 
 class ModelRejected(Exception):
-    """The model answered with an error."""
+    pass
 
 
 class ModelClient:

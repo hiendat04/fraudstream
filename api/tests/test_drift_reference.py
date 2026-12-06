@@ -1,5 +1,3 @@
-"""Tests for the reference profile and the comparison against it."""
-
 import unittest
 
 import numpy as np

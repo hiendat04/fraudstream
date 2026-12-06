@@ -30,8 +30,6 @@ def plain_rows(frame: pd.DataFrame) -> pd.DataFrame:
 
 
 def write_offline(spark: Any, frame: pd.DataFrame, table: str = CHUNKS_TABLE) -> dict[str, Any]:
-    """Make the table hold exactly these chunks, and say what changed."""
-
     spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {table.rsplit('.', 1)[0]}")
     spark.sql(f"CREATE TABLE IF NOT EXISTS {table} ({CHUNK_SCHEMA}) USING iceberg")
     stored = {

@@ -1,9 +1,6 @@
-"""Generate a readable HTML report of generated data characteristics.
+"""An HTML report of the generated data, built from the generators' and profile's JSON summaries.
 
-The report reads JSON evidence already produced by the offline generator, its
-Spark profile and the streaming generator. It does not scan transaction contents
-or start Spark, so it remains fast and dependency-free. The offline rows live in
-MinIO, so their stored size comes from the profile, not from a local folder.
+It never reads the transactions or starts Spark.
 
 Run from the repo root:
 
@@ -28,8 +25,6 @@ DEFAULT_REPORT_PATH = Path("reports/data_quality_report.html")
 
 
 def _load_json(path: Path, *, required: bool = True) -> dict[str, Any] | None:
-    """Load a JSON object, optionally returning ``None`` when it is absent."""
-
     if not path.exists():
         if required:
             raise FileNotFoundError(f"Required evidence file not found: {path}")
@@ -42,22 +37,16 @@ def _load_json(path: Path, *, required: bool = True) -> dict[str, Any] | None:
 
 
 def _directory_size(path: Path) -> int:
-    """Return the total bytes stored under a directory without following links."""
-
     if not path.exists():
         return 0
     return sum(item.stat().st_size for item in path.rglob("*") if item.is_file())
 
 
 def _data_file_count(path: Path, suffix: str) -> int:
-    """Count stored data files with the requested suffix."""
-
     return sum(1 for item in path.rglob(f"*{suffix}") if item.is_file())
 
 
 def _number(value: int | float | None) -> str:
-    """Format a numeric metric for terminal display."""
-
     if value is None:
         return "n/a"
     if isinstance(value, float) and not value.is_integer():
@@ -66,14 +55,10 @@ def _number(value: int | float | None) -> str:
 
 
 def _percent_from_rate(value: float | int | None) -> str:
-    """Format a zero-to-one rate as a percentage."""
-
     return "n/a" if value is None else f"{float(value) * 100:.2f}%"
 
 
 def _bytes(value: int) -> str:
-    """Format bytes with a compact binary unit."""
-
     amount = float(value)
     for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
         if amount < 1024 or unit == "TiB":
@@ -83,14 +68,10 @@ def _bytes(value: int) -> str:
 
 
 def _html_value(value: object) -> str:
-    """Escape one value before inserting it into the standalone report."""
-
     return html.escape(str(value))
 
 
 def _html_table(rows: Sequence[tuple[str, object]]) -> str:
-    """Render a compact two-column HTML table."""
-
     body = "".join(
         f"<tr><th scope='row'>{_html_value(label)}</th><td>{_html_value(value)}</td></tr>"
         for label, value in rows
@@ -99,8 +80,6 @@ def _html_table(rows: Sequence[tuple[str, object]]) -> str:
 
 
 def _html_distribution(distribution: Mapping[str, float], top_n: int) -> str:
-    """Render leading distribution values as labeled percentage bars."""
-
     rows: list[str] = []
     for name, raw_percentage in list(distribution.items())[:top_n]:
         percentage = max(0.0, min(float(raw_percentage), 100.0))
@@ -118,8 +97,6 @@ def _html_distribution(distribution: Mapping[str, float], top_n: int) -> str:
 
 
 def _html_config(config: Mapping[str, Any], keys: Sequence[str]) -> str:
-    """Render selected generator configuration values."""
-
     return _html_table([(key, config.get(key, "n/a")) for key in keys])
 
 
@@ -128,8 +105,6 @@ def _offline_html(
     config_path: Path,
     top_n: int,
 ) -> str:
-    """Build the offline section of the standalone HTML report."""
-
     summary_path = offline_dir / "_quality_summary.json"
     summary = _load_json(summary_path)
     config = _load_json(config_path)
@@ -212,8 +187,6 @@ def _offline_html(
 
 
 def _streaming_html(streaming_dir: Path, config_path: Path) -> str:
-    """Build the streaming section using measurements or labeled targets."""
-
     summary_path = streaming_dir / "_stream_summary.json"
     summary = _load_json(summary_path, required=False)
     config = _load_json(config_path)
@@ -333,8 +306,6 @@ def render_html_report(
     streaming_config: Path,
     top_n: int,
 ) -> str:
-    """Render a self-contained, printable HTML quality report."""
-
     sections: list[str] = []
     if dataset in ("all", "offline"):
         sections.append(_offline_html(offline_dir, offline_config, top_n))
@@ -405,8 +376,6 @@ def render_html_report(
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build command-line arguments for the evidence report."""
-
     parser = argparse.ArgumentParser(
         description="Generate a standalone HTML report from data-quality evidence.",
     )
@@ -426,8 +395,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Write the selected evidence to a standalone HTML report."""
-
     args = build_parser().parse_args(argv)
     if args.top_n < 1:
         raise ValueError("--top-n must be at least 1")

@@ -1,5 +1,3 @@
-"""Unit tests for the streaming transaction generator."""
-
 from __future__ import annotations
 
 import json

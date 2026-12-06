@@ -93,8 +93,6 @@ FRAUD_RING_CATEGORIES = {"electronics", "cash_transfer", "online_marketplace", "
 
 @dataclass(frozen=True)
 class StreamCustomer:
-    """Synthetic customer profile used by the streaming generator."""
-
     customer_id: str
     account_id: str
     home_city: str
@@ -104,8 +102,6 @@ class StreamCustomer:
 
 @dataclass(frozen=True)
 class StreamMerchant:
-    """Synthetic merchant profile used by the streaming generator."""
-
     merchant_id: str
     category: str
     city: str
@@ -115,16 +111,12 @@ class StreamMerchant:
 
 @dataclass(frozen=True)
 class StreamFraudRing:
-    """Reusable device and IP pair for coordinated streaming fraud behavior."""
-
     device_id: str
     ip_address: str
 
 
 @dataclass(frozen=True)
 class EventTiming:
-    """Publish time, event time, and stream-problem flags for one event."""
-
     produced_at: datetime
     event_timestamp: datetime
     window_start: datetime
@@ -134,8 +126,6 @@ class EventTiming:
 
 @dataclass(frozen=True)
 class StreamingContext:
-    """Reusable profiles and stream scenario controls for one generator run."""
-
     customers: Sequence[StreamCustomer]
     merchants: Sequence[StreamMerchant]
     fraud_rings: Sequence[StreamFraudRing]
@@ -144,8 +134,6 @@ class StreamingContext:
 
 @dataclass(frozen=True)
 class StreamingGeneratorConfig:
-    """Validated runtime settings for the streaming transaction generator."""
-
     random_seed: int
     n_events: int
     n_customers: int
@@ -168,8 +156,6 @@ class StreamingGeneratorConfig:
 
     @classmethod
     def from_json(cls, path: Path) -> "StreamingGeneratorConfig":
-        """Load generator configuration from a JSON file."""
-
         with path.open("r", encoding="utf-8") as file:
             raw = json.load(file)
 
@@ -198,8 +184,6 @@ class StreamingGeneratorConfig:
         return config
 
     def validate(self) -> None:
-        """Raise ValueError when the streaming configuration is not usable."""
-
         positive_integer_fields = {
             "n_events": self.n_events,
             "n_customers": self.n_customers,
@@ -239,8 +223,6 @@ class StreamingGeneratorConfig:
 
 
 def generate_streaming_transactions(config: StreamingGeneratorConfig) -> dict[str, Any]:
-    """Generate a Kafka-like local event log plus manifest and stream summary."""
-
     config.validate()
     rng = random.Random(config.random_seed)
     _prepare_output_dir(config.output_dir)
@@ -262,8 +244,6 @@ def generate_streaming_transactions(config: StreamingGeneratorConfig) -> dict[st
 
 
 def _prepare_output_dir(output_dir: Path) -> None:
-    """Remove prior streaming artifacts without deleting unrelated local files."""
-
     output_dir.mkdir(parents=True, exist_ok=True)
     for artifact in SUMMARY_ARTIFACTS:
         artifact_path = output_dir / artifact
@@ -279,8 +259,6 @@ def _build_streaming_context(
     config: StreamingGeneratorConfig,
     rng: random.Random,
 ) -> StreamingContext:
-    """Build reusable entity pools and burst windows for one run."""
-
     return StreamingContext(
         customers=_generate_customers(config, rng),
         merchants=_generate_merchants(config, rng),
@@ -293,8 +271,6 @@ def _generate_customers(
     config: StreamingGeneratorConfig,
     rng: random.Random,
 ) -> list[StreamCustomer]:
-    """Create streaming customer profiles."""
-
     customers: list[StreamCustomer] = []
     for index in range(config.n_customers):
         segment = _sample_weighted_value(CUSTOMER_SEGMENT_WEIGHTS, rng)
@@ -314,8 +290,6 @@ def _generate_merchants(
     config: StreamingGeneratorConfig,
     rng: random.Random,
 ) -> list[StreamMerchant]:
-    """Create streaming merchant profiles."""
-
     merchants: list[StreamMerchant] = []
     for index in range(config.n_merchants):
         category = (
@@ -336,8 +310,6 @@ def _generate_merchants(
 
 
 def _generate_fraud_rings(rng: random.Random) -> list[StreamFraudRing]:
-    """Create suspicious device and IP pairs for stream events."""
-
     return [
         StreamFraudRing(
             device_id=f"dev_stream_ring_{index + 1:04d}",
@@ -348,8 +320,6 @@ def _generate_fraud_rings(rng: random.Random) -> list[StreamFraudRing]:
 
 
 def _generate_burst_windows(config: StreamingGeneratorConfig, rng: random.Random) -> list[datetime]:
-    """Pick event-time windows that receive a larger share of stream volume."""
-
     if config.burst_window_count == 0:
         return []
 
@@ -370,8 +340,6 @@ def _generate_record(
     context: StreamingContext,
     rng: random.Random,
 ) -> StreamRecord:
-    """Create one Kafka-like transaction event record."""
-
     customer = rng.choice(context.customers)
     merchant = rng.choice(context.merchants)
     timing = _sample_event_timing(config, context.burst_windows, rng)
@@ -423,8 +391,6 @@ def _sample_event_timing(
     burst_windows: Sequence[datetime],
     rng: random.Random,
 ) -> EventTiming:
-    """Sample publish time, event time, event window, and stream problem flags."""
-
     produced_at, is_burst = _sample_produced_at(config, burst_windows, rng)
     event_timestamp, flags = _sample_event_timestamp(produced_at, is_burst, config, rng)
     if is_burst:
@@ -440,8 +406,6 @@ def _sample_event_timing(
 
 
 def _build_event_headers(problem_flags: Sequence[str]) -> dict[str, Any]:
-    """Build metadata that would map naturally to Kafka message headers."""
-
     return {
         "event_type": STREAM_EVENT_TYPE,
         "schema_version": STREAM_SCHEMA_VERSION,
@@ -465,8 +429,6 @@ def _build_event_value(
     ip_address: str,
     rng: random.Random,
 ) -> dict[str, Any]:
-    """Build the business payload carried by one stream event."""
-
     return {
         "event_id": event_id,
         "transaction_id": f"txn_stream_{index + 1:012d}",
@@ -498,8 +460,6 @@ def _sample_transaction_city(
     channel: str,
     rng: random.Random,
 ) -> str:
-    """Choose the transaction city from channel and entity context."""
-
     if channel in {"online", "mobile_wallet"}:
         return customer.home_city
     return rng.choice([customer.home_city, merchant.city])
@@ -510,8 +470,6 @@ def _sample_produced_at(
     burst_windows: Sequence[datetime],
     rng: random.Random,
 ) -> tuple[datetime, bool]:
-    """Sample publish time with optional burst windows."""
-
     if burst_windows and rng.random() < config.burst_event_ratio:
         window_start = rng.choice(burst_windows)
         produced_at = window_start + timedelta(
@@ -531,8 +489,6 @@ def _sample_event_timestamp(
     config: StreamingGeneratorConfig,
     rng: random.Random,
 ) -> tuple[datetime, list[str]]:
-    """Sample event time relative to publish time and attach stream problem flags."""
-
     flags: list[str] = []
     if rng.random() < config.late_event_rate:
         delay_minutes = rng.randint(
@@ -551,8 +507,6 @@ def _sample_event_timestamp(
 
 
 def _sample_amount(merchant_category: str, rng: random.Random) -> Decimal:
-    """Sample a realistic amount for a transaction category."""
-
     multipliers = {
         "travel": 7.5,
         "electronics": 4.2,
@@ -574,8 +528,6 @@ def _sample_fraud_label(
     event_timestamp: datetime,
     rng: random.Random,
 ) -> bool:
-    """Sample a rare fraud label using transaction and entity risk traits."""
-
     probability = 0.004
     if amount >= Decimal("500"):
         probability += 0.025
@@ -604,8 +556,6 @@ def _is_fraud_ring_event(
     fraud_rings: Sequence[StreamFraudRing],
     rng: random.Random,
 ) -> bool:
-    """Return true when an event should reuse suspicious fraud infrastructure."""
-
     if not fraud_rings:
         return False
     if channel not in {"online", "mobile_wallet"}:
@@ -621,8 +571,6 @@ def _sample_device_and_ip(
     is_ring: bool,
     rng: random.Random,
 ) -> tuple[str, str]:
-    """Sample normal or fraud-ring device/IP identifiers."""
-
     if is_ring and fraud_rings:
         ring = rng.choice(fraud_rings)
         return ring.device_id, ring.ip_address
@@ -634,8 +582,6 @@ def _sample_device_and_ip(
 
 
 def _sample_authentication_method(channel: str, is_fraud: bool, rng: random.Random) -> str:
-    """Sample authentication behavior for a stream event."""
-
     if channel == "card_present":
         return rng.choice(["chip", "pin", "tap"])
     if is_fraud:
@@ -644,8 +590,6 @@ def _sample_authentication_method(channel: str, is_fraud: bool, rng: random.Rand
 
 
 def _event_window(event_timestamp: datetime, window_minutes: int) -> tuple[datetime, datetime]:
-    """Return event-time window boundaries for a timestamp."""
-
     minute = (event_timestamp.minute // window_minutes) * window_minutes
     window_start = event_timestamp.replace(minute=minute, second=0, microsecond=0)
     return window_start, window_start + timedelta(minutes=window_minutes)
@@ -656,8 +600,6 @@ def _duplicate_records(
     config: StreamingGeneratorConfig,
     rng: random.Random,
 ) -> list[StreamRecord]:
-    """Create duplicate stream messages by replaying selected records."""
-
     duplicate_count = min(len(records), round(len(records) * config.duplicate_rate))
     duplicates: list[StreamRecord] = []
     for record in rng.sample(list(records), duplicate_count):
@@ -676,8 +618,6 @@ def _duplicate_records(
 
 
 def _order_records_for_publish(records: Sequence[StreamRecord]) -> list[StreamRecord]:
-    """Return records in the same order a source producer would publish them."""
-
     return sorted(records, key=lambda record: (record["produced_at"], record["value"]["event_id"]))
 
 
@@ -685,8 +625,6 @@ def _assign_publish_metadata(
     records: Sequence[StreamRecord],
     config: StreamingGeneratorConfig,
 ) -> None:
-    """Assign sequence numbers and deterministic partitions after publish ordering."""
-
     for source_sequence, record in enumerate(records, start=1):
         record["source_sequence"] = source_sequence
         record["partition"] = _stable_partition(record["partition_key"], config.n_partitions)
@@ -696,8 +634,6 @@ def _write_local_jsonl_sink(
     records: Sequence[StreamRecord],
     config: StreamingGeneratorConfig,
 ) -> Path:
-    """Write stream records as a Kafka-like local JSONL topic log."""
-
     topic_dir = config.output_dir / f"topic={config.topic}"
     topic_dir.mkdir(parents=True, exist_ok=True)
     event_log_path = topic_dir / "events.jsonl"
@@ -714,8 +650,6 @@ def _build_stream_summary(
     context: StreamingContext,
     event_log_path: Path,
 ) -> dict[str, Any]:
-    """Build stream evidence metrics for generated events."""
-
     total_records = len(all_records)
     event_id_counts = Counter(record["value"]["event_id"] for record in all_records)
     duplicate_count = sum(count - 1 for count in event_id_counts.values() if count > 1)
@@ -810,8 +744,6 @@ def _count_observed_out_of_order_events(
     records: Sequence[StreamRecord],
     window_minutes: int,
 ) -> int:
-    """Count records where event time moves meaningfully backward in publish order."""
-
     max_event_timestamp: datetime | None = None
     out_of_order_count = 0
     tolerance = timedelta(minutes=window_minutes)
@@ -828,8 +760,6 @@ def _count_observed_out_of_order_events(
 
 
 def _write_summary_artifacts(summary: dict[str, Any], output_dir: Path) -> None:
-    """Write JSON and CSV summary artifacts for generated stream events."""
-
     with (output_dir / "_stream_summary.json").open("w", encoding="utf-8") as file:
         json.dump(summary, file, indent=2)
         file.write("\n")
@@ -870,8 +800,6 @@ def _write_manifest(
     summary: dict[str, Any],
     event_log_path: Path,
 ) -> None:
-    """Write a manifest describing the generated local topic log."""
-
     manifest = {
         "dataset": "streaming_transactions",
         "source_system": STREAM_PRODUCER,
@@ -898,27 +826,19 @@ def _write_manifest(
 
 
 def _stable_partition(partition_key: str, n_partitions: int) -> int:
-    """Map a message key to a stable partition number."""
-
     digest = hashlib.sha256(partition_key.encode("utf-8")).hexdigest()
     return int(digest[:8], 16) % n_partitions
 
 
 def _sample_weighted_value(weights: Mapping[str, int], rng: random.Random) -> str:
-    """Sample one mapping key using the mapping values as relative weights."""
-
     return rng.choices(list(weights), weights=list(weights.values()))[0]
 
 
 def _rate(count: int, total: int) -> float:
-    """Return a rounded count-over-total rate."""
-
     return round(count / total, 4) if total else 0.0
 
 
 def _to_percentages(counts: Counter[str], total: int) -> dict[str, float]:
-    """Convert count values into sorted percentage values."""
-
     return {
         key: round((value / total) * 100, 2)
         for key, value in sorted(counts.items(), key=lambda item: _summary_key(item[0]))
@@ -926,20 +846,14 @@ def _to_percentages(counts: Counter[str], total: int) -> dict[str, float]:
 
 
 def _summary_key(value: str) -> tuple[int, int | str]:
-    """Sort numeric summary keys numerically and all other keys lexically."""
-
     return (0, int(value)) if value.isdigit() else (1, value)
 
 
 def _format_timestamp(value: datetime) -> str:
-    """Format timestamps consistently across stream records and artifacts."""
-
     return value.isoformat(timespec="seconds")
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the command-line parser for the streaming generator."""
-
     parser = argparse.ArgumentParser(
         description="Generate Kafka-like streaming transaction events."
     )
@@ -958,8 +872,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run the streaming transaction generator from the command line."""
-
     args = build_parser().parse_args(argv)
     config = StreamingGeneratorConfig.from_json(args.config)
     if args.output_dir:

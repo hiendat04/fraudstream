@@ -1,5 +1,3 @@
-"""Unit tests for Bronze transaction validation."""
-
 from __future__ import annotations
 
 import csv
@@ -149,8 +147,6 @@ def _padded_v1_row() -> dict[str, str]:
 
 
 def _uppercase_v1_row() -> dict[str, str]:
-    """Return a v1 row with uppercase city."""
-
     row = _base_row()
     row.update(
         {

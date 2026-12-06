@@ -31,8 +31,6 @@ _scratch_lock: IO[str] | None = None
 
 
 def add_spark_conf_argument(parser: argparse.ArgumentParser) -> None:
-    """Add the repeatable `--spark-conf KEY=VALUE` flag to one job parser."""
-
     parser.add_argument(
         "--spark-conf",
         action="append",
@@ -77,8 +75,6 @@ def apply_spark_conf(builder: Any, conf: dict[str, str]) -> Any:
 
 
 def add_retain_ui_argument(parser: argparse.ArgumentParser) -> None:
-    """Add the `--retain-ui SECONDS|forever` flag to one job parser."""
-
     parser.add_argument(
         "--retain-ui",
         type=_seconds,
@@ -131,14 +127,9 @@ def _held_by_running_job(folder: Path) -> bool:
 def claim_scratch_folder() -> None:
     """Give this job its own folder under SPARK_LOCAL_DIRS, and clear the ones dead jobs left behind.
 
-    Spark only deletes its shuffle and cache files on a clean exit, so a job that runs
-    out of memory leaves them on the volume, and every retry adds another copy. A job's
-    folder goes with it on any exit Python survives. After a hard kill the lock is what
-    tells the next job that the folder's owner is gone, and a running job is never touched.
-
-    LOCK_EX	            Request an exclusive lock
-    LOCK_NB	            Don't wait if someone else already holds the lock
-    BlockingIOError	    Another process currently holds the lock
+    Spark deletes its shuffle and cache files only on a clean exit, so a job that runs out of
+    memory leaves them behind, and every retry adds another copy. After a hard kill, the lock
+    tells the next job the folder's owner is gone; a running job's folder is never touched.
     """
 
 

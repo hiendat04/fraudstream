@@ -15,8 +15,6 @@ from fraudstream_api.inference.schemas import Transaction
 
 @dataclass(frozen=True)
 class OnlineFeatures:
-    """What the online store holds for one customer, merchant and device."""
-
     values: dict[str, Any]
     event_times: dict[str, datetime | None]
 
@@ -24,11 +22,8 @@ class OnlineFeatures:
 def usable_features(
     online: OnlineFeatures, event_time: datetime, ttls: dict[str, timedelta]
 ) -> dict[str, Any]:
-    """Drop every view that training would not have used for this payment.
-
-    Training only joined a value that became true before the payment and
-    within the view's TTL. The online store keeps whatever it last received,
-    however old, so the same rule is applied here.
+    """Blank every view training would not have used: a value must be from before the payment
+    and within the view's TTL. The online store keeps whatever it last received, however old.
     """
 
     usable = dict(online.values)
@@ -62,14 +57,10 @@ def model_inputs(
 
 
 def history_found(inputs: dict[str, float | bool | None]) -> dict[str, bool]:
-    """Say which of the feature views had usable history."""
-
     return {flag: bool(inputs[flag]) for flag in AVAILABILITY_FLAGS.values()}
 
 
 def plain(value: Any) -> float | bool | None:
-    """Turn a pandas or NumPy value into something JSON can carry."""
-
     if value is None or pd.isna(value):
         return None
     if isinstance(value, (bool, np.bool_)):

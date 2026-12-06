@@ -58,8 +58,6 @@ AVAILABILITY_FLAGS: dict[str, str] = {
 
 
 def _slug(value: str) -> str:
-    """Turn a category value into a column-name-safe suffix."""
-
     return value.strip().lower().replace(" ", "_")
 
 
@@ -68,13 +66,8 @@ def prepare_features(
     *,
     encodings: dict[str, tuple[str, ...]] | None = None,
 ) -> tuple[Any, list[str]]:
-    """Add availability flags, request-time features, and encoded categories.
-
-    Nulls are left untouched. Most transactions have no customer snapshot
-    inside the view's TTL, and both dropping and imputing those rows would
-    destroy information: dropping biases the set toward high-activity
-    customers, imputing hides that the customer has no recent history. The
-    availability flags make that absence explicit instead.
+    """Nulls stay: dropping those rows biases toward busy customers, and imputing hides that a
+    customer has no recent history. The availability flags make the absence explicit.
     """
 
     categorical = CATEGORICAL_ENCODINGS if encodings is None else encodings

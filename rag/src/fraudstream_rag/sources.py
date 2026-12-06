@@ -23,8 +23,6 @@ def handbook_documents(warehouse: WarehouseConfig, uri: str) -> list[Document]:
 
 
 def model_card_documents(mlflow: httpx.Client, model: str = MODEL) -> list[Document]:
-    """A card per registered version, from MLflow's REST API: versions, aliases, and each version's run."""
-
     def get(path: str, **params: Any) -> dict[str, Any]:
         response = mlflow.get(f"/api/2.0/mlflow/{path}", params=params)
         response.raise_for_status()

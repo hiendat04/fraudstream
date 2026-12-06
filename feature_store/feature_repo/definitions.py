@@ -189,12 +189,8 @@ device_ring_features = FeatureView(
 )
 
 
-# Feast's Spark offline store writes only through `offline_write_batch`,
-# which requires a `path=` source and a file-level format (parquet/csv/json/
-# avro) -- an Iceberg table can never be its write target. The stream-push
-# job therefore writes the offline side (these landing tables) with Spark
-# directly, using Feast only for the online (Redis) side of the push. These
-# sources exist for historical retrieval reads, which `table=` serves fine.
+# Feast can't write to Iceberg, so the stream-push job appends these landing tables with
+# Spark. Feast only reads them, for historical retrieval.
 customer_features_5m_push = PushSource(
     name="customer_features_5m_push",
     batch_source=SparkSource(

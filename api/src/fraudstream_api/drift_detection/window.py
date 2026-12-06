@@ -38,8 +38,6 @@ class DriftWindow:
         return f"drift:v{self._reference.model_version}:{minute}"
 
     async def add(self, observations: list[dict[str, float | bool | None]]) -> int:
-        """Bin one batch and add it to the current minute."""
-
         key = self._key(int(self._clock() // 60))
         async with self._redis.pipeline(transaction=True) as pipe:
             pipe.hincrby(key, ROWS, len(observations))
@@ -53,8 +51,6 @@ class DriftWindow:
         return len(observations)
 
     async def totals(self) -> tuple[int, dict[str, np.ndarray]]:
-        """Sum the last `minutes` of counts."""
-
         now = int(self._clock() // 60)
         async with self._redis.pipeline(transaction=False) as pipe:
             for minute in range(now - self._minutes + 1, now + 1):

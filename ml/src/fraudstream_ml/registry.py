@@ -24,8 +24,6 @@ PRODUCTION_ALIAS = "production"
 
 @dataclass(frozen=True)
 class RecordedRun:
-    """The run id and model version that a training run produced."""
-
     run_id: str
     model_version: int
 
@@ -80,8 +78,6 @@ def promote(
     alias: str = PRODUCTION_ALIAS,
     tracking_uri: str | None = None,
 ) -> None:
-    """Point an alias at a model version: `production` by default."""
-
     from mlflow import MlflowClient
 
     MlflowClient(tracking_uri=tracking_uri).set_registered_model_alias(

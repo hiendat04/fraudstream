@@ -14,9 +14,8 @@ from kfp.dsl import Dataset, Input, Markdown, Metrics, Model, Output
 # CI compiles each pipeline version against the image it just built.
 TRAINING_IMAGE = os.environ.get("TRAINING_IMAGE", "fraudstream-ml:dev")
 
-# Where the training workers and the pipeline meet. The workers run as their own
-# pods outside Kubeflow Pipelines, so they cannot read pipeline artifacts --
-# object storage is the one place both sides can reach.
+# The training workers run as their own pods and can't read pipeline artifacts, so object
+# storage is where they meet the pipeline.
 HANDOFF_BUCKET = "fraudstream"
 HANDOFF_PREFIX = "pipeline-runs"
 
@@ -72,8 +71,6 @@ def prepare(
     prepared: Output[Dataset],
     feature_names: Output[Dataset],
 ) -> None:
-    """Add availability flags, request-time features and encoded categories."""
-
     import json
 
     import pandas as pd
@@ -96,8 +93,6 @@ def split(
     test: Output[Dataset],
     summary: Output[Markdown],
 ) -> None:
-    """Cut the frame into train, validation and test by event time."""
-
     import pandas as pd
 
     from fraudstream_ml.split import chronological_split, split_summary
@@ -117,8 +112,6 @@ def train_baseline(
     feature_names: Input[Dataset],
     model: Output[Model],
 ) -> None:
-    """Fit the logistic regression the gradient-boosted model has to beat."""
-
     import json
 
     import joblib
@@ -326,8 +319,6 @@ def save_bundle(
     evaluation: Input[Dataset],
     bundle: Output[Model],
 ) -> None:
-    """Save the model with the column order and cut-off needed to serve it."""
-
     import json
 
     from fraudstream_ml.distributed import booster_to_classifier

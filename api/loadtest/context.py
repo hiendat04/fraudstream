@@ -33,8 +33,6 @@ SLA = {"p95_ms": 500, "p99_ms": 1000, "failure_ratio": 0.01}
 
 
 class ContextUser(HttpUser):
-    """One copilot asking the context API once a second, through the gateway."""
-
     host = "https://context.fraudstream.localhost"
     wait_time = constant_throughput(1)
 

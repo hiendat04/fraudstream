@@ -1,5 +1,3 @@
-"""Tests for compacting, z-ordering and expiring Iceberg tables."""
-
 from __future__ import annotations
 
 import importlib.util

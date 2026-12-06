@@ -1,5 +1,3 @@
-"""Unit tests for replaying generated stream events to Kafka."""
-
 from __future__ import annotations
 
 import json

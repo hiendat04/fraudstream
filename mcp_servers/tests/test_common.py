@@ -1,5 +1,3 @@
-"""Tests for what both MCP servers share. The APIs are httpx mock transports."""
-
 import httpx
 import pytest
 from mcp.server.mcpserver import MCPServer

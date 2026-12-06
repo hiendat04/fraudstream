@@ -23,8 +23,6 @@ MAX_BATCH = 5000
 
 
 class Observations(BaseModel):
-    """One batch of the model's input rows, as the model received them."""
-
     model_config = ConfigDict(extra="forbid")
 
     observations: list[dict[str, float | bool | None]] = Field(min_length=1, max_length=MAX_BATCH)

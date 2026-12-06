@@ -22,12 +22,10 @@ NUMBER = re.compile(r"(?<![\w.])-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|(?<![\w.,])-?\d+(
 
 
 class A2AError(Exception):
-    """The agent could not be asked: an HTTP error or a JSON-RPC error."""
+    pass
 
 
 class Answer(NamedTuple):
-    """How the agent's answer ended, its text, and the tools it called on the way, in order."""
-
     state: str
     text: str
     tools: list[str]
@@ -38,8 +36,6 @@ SANDBOX_AGENTS = frozenset({"context-agent", "risk-agent", "risk-agent-b", "coor
 
 
 def agent_url(controller: str, agent: str) -> str:
-    """The agent's A2A endpoint on kagent's controller."""
-
     route = "a2a-sandboxes" if agent in SANDBOX_AGENTS else "a2a"
     return f"{controller}/api/{route}/kagent/{agent}/"
 
@@ -100,8 +96,6 @@ def tool_calls(result: dict) -> list[str]:
 
 
 async def ask(client: httpx.AsyncClient, url: str, text: str, context_id: str | None = None) -> Answer:
-    """Ask the agent at url one question, in session context_id or a new one; how the answer ended, its text and its tool calls."""
-
     # A session of its own: a sandboxed agent refuses a request without one, and gives each its own actor.
     response = await client.post(url, json=message_request(text, uuid4().hex, context_id or uuid4().hex))
     if response.status_code != 200:

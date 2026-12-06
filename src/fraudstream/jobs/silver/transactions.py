@@ -1,11 +1,6 @@
-"""Build the Silver transaction table from Bronze transaction Parquet.
+"""Build Silver from Bronze: clean and type the values, tag quality issues, dedupe by transaction_id.
 
-Silver is the first layer that changes business values. This job standardizes
-raw strings, casts analytical types, assigns quality issue codes, deduplicates
-by transaction_id with deterministic tie-breaking, and writes clean Parquet for
-downstream feature and analytics work.
-
-Run from the repo root. Credentials come from `. infra/vault/env.sh`. On the laptop:
+Run from the repo root. Credentials come from `. infra/vault/env.sh`. Locally:
 
     PYTHONPATH=src uv run --extra spark --extra storage python -m fraudstream.jobs.silver.transactions --write-mode overwrite
 
@@ -145,8 +140,6 @@ QUALITY_ISSUE_COLUMNS = [
 
 @dataclass(frozen=True)
 class SilverTransactionsConfig:
-    """Runtime settings for the Silver transaction build."""
-
     output_dir: Path = DEFAULT_OUTPUT_DIR
     quality_output_dir: Path | None = None
     master: str = DEFAULT_MASTER
@@ -161,41 +154,29 @@ class SilverTransactionsConfig:
     postgres_days: int = 0
 
     def validate(self) -> None:
-        """Raise when the Silver job cannot run with this config."""
-
         if self.write_mode not in SUPPORTED_WRITE_MODES:
             allowed = ", ".join(sorted(SUPPORTED_WRITE_MODES))
             raise ValueError(f"write_mode must be one of: {allowed}")
 
     @property
     def resolved_quality_output_dir(self) -> Path:
-        """Return the output path for quarantined and warning evidence rows."""
-
         return self.quality_output_dir or self.output_dir.parent / QUALITY_OUTPUT_DIR_NAME
 
     @property
     def bronze_table(self) -> str:
-        """Return the Iceberg-catalog-qualified name of the Bronze table."""
-
         return f"{self.iceberg.catalog_name}.bronze.raw_transactions"
 
     @property
     def silver_table(self) -> str:
-        """Return the Iceberg-catalog-qualified name of the Silver transactions table."""
-
         return f"{self.iceberg.catalog_name}.silver.stg_transactions"
 
     @property
     def silver_quality_table(self) -> str:
-        """Return the Iceberg-catalog-qualified name of the Silver quality-issues table."""
-
         return f"{self.iceberg.catalog_name}.silver.stg_transaction_quality_issues"
 
 
 @dataclass(frozen=True)
 class SilverTransactionsResult:
-    """Summary of one Silver transaction build."""
-
     bronze_table: str
     output_dir: Path
     quality_output_dir: Path
@@ -217,8 +198,6 @@ class SilverTransactionsResult:
     postgres_rows: dict[str, int] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-serializable job summary."""
-
         return {
             "bronze_table": self.bronze_table,
             "output_dir": str(self.output_dir),
@@ -244,8 +223,6 @@ class SilverTransactionsResult:
 
 @dataclass(frozen=True)
 class SilverTransactionsMetrics:
-    """Row counts collected from the ranked Silver candidate DataFrame."""
-
     input_row_count: int
     output_row_count: int
     quality_issue_row_count: int
@@ -258,8 +235,6 @@ class SilverTransactionsMetrics:
 
 
 def build_silver_transactions(config: SilverTransactionsConfig) -> SilverTransactionsResult:
-    """Read Bronze transactions, deduplicate, and write Silver Parquet."""
-
     config.validate()
     spark = _build_spark_session(
         config.master, config.retain_ui, config.warehouse, config.iceberg, config.postgres, config.spark_conf
@@ -322,8 +297,6 @@ def _build_spark_session(
     postgres: PostgresJdbcConfig | None = None,
     spark_conf: dict[str, str] | None = None,
 ) -> Any:
-    """Create a Spark session or raise a clear dependency error."""
-
     try:
         from pyspark.sql import SparkSession
     except ImportError as exc:
@@ -344,8 +317,6 @@ def _build_spark_session(
 
 
 def _clean_bronze_transactions(bronze_dataframe: Any, processed_at: datetime) -> Any:
-    """Standardize raw Bronze values and add quality metadata."""
-
     from pyspark.sql import functions as spark_functions
     from pyspark.sql import types as spark_types
 
@@ -398,8 +369,6 @@ def _clean_bronze_transactions(bronze_dataframe: Any, processed_at: datetime) ->
 
 
 def _trimmed_required(column_name: str) -> Any:
-    """Return a trimmed string, using an empty string when the source is null."""
-
     from pyspark.sql import functions as spark_functions
 
     return spark_functions.trim(
@@ -408,8 +377,6 @@ def _trimmed_required(column_name: str) -> Any:
 
 
 def _trimmed_or_null(column_name: str) -> Any:
-    """Return a trimmed string, converting blanks and nulls to null."""
-
     from pyspark.sql import functions as spark_functions
 
     trimmed_value = _trimmed_required(column_name)
@@ -419,8 +386,6 @@ def _trimmed_or_null(column_name: str) -> Any:
 
 
 def _title_case_or_null(column: Any) -> Any:
-    """Normalize a nullable city-like string to title case."""
-
     from pyspark.sql import functions as spark_functions
 
     collapsed_value = spark_functions.regexp_replace(column, r"\s+", " ")
@@ -431,38 +396,28 @@ def _title_case_or_null(column: Any) -> Any:
 
 
 def _normalized_city_or_null(column_name: str) -> Any:
-    """Return a display-safe city string or null for blank values."""
-
     return _title_case_or_null(_trimmed_or_null(column_name))
 
 
 def _normalized_lower_code_required(column_name: str) -> Any:
-    """Return a required code-like string in lowercase snake case."""
-
     from pyspark.sql import functions as spark_functions
 
     return spark_functions.lower(_normalize_code_separators(_trimmed_required(column_name)))
 
 
 def _normalized_lower_code_or_null(column_name: str) -> Any:
-    """Return an optional code-like string in lowercase snake case."""
-
     from pyspark.sql import functions as spark_functions
 
     return spark_functions.lower(_normalize_code_separators(_trimmed_or_null(column_name)))
 
 
 def _normalized_upper_code_required(column_name: str) -> Any:
-    """Return a required code-like string in uppercase snake case."""
-
     from pyspark.sql import functions as spark_functions
 
     return spark_functions.upper(_normalize_code_separators(_trimmed_required(column_name)))
 
 
 def _normalize_code_separators(column: Any) -> Any:
-    """Convert spaces and hyphens in enum-like strings to single underscores."""
-
     from pyspark.sql import functions as spark_functions
 
     normalized_value = spark_functions.regexp_replace(column, r"[\s-]+", "_")
@@ -470,8 +425,6 @@ def _normalize_code_separators(column: Any) -> Any:
 
 
 def _cast_fraud_label(column_name: str) -> Any:
-    """Cast the raw fraud label into a boolean."""
-
     from pyspark.sql import functions as spark_functions
 
     label = _trimmed_required(column_name)
@@ -483,8 +436,6 @@ def _cast_fraud_label(column_name: str) -> Any:
 
 
 def _add_quality_columns(dataframe: Any) -> Any:
-    """Add quality issue codes and a row-level quality status."""
-
     from pyspark.sql import functions as spark_functions
 
     quarantine_conditions = [
@@ -530,8 +481,6 @@ def _add_quality_columns(dataframe: Any) -> Any:
 
 
 def _issue_code_array(conditions: Sequence[tuple[Any, str]]) -> Any:
-    """Build an array of quality issue codes from boolean conditions."""
-
     from pyspark.sql import functions as spark_functions
 
     issue_expressions = [
@@ -544,16 +493,12 @@ def _issue_code_array(conditions: Sequence[tuple[Any, str]]) -> Any:
 
 
 def _any_condition(conditions: Iterable[Any]) -> Any:
-    """Combine Spark boolean columns with OR."""
-
     from pyspark.sql import functions as spark_functions
 
     return reduce(lambda left, right: left | right, conditions, spark_functions.lit(False))
 
 
 def _rank_transactions_for_deduplication(dataframe: Any) -> Any:
-    """Assign deterministic row ranks inside each transaction_id group."""
-
     from pyspark.sql import Window
     from pyspark.sql import functions as spark_functions
 
@@ -580,8 +525,6 @@ def _rank_transactions_for_deduplication(dataframe: Any) -> Any:
 
 
 def _core_fields_parseable() -> Any:
-    """Return the core parseability condition used during dedup ranking."""
-
     from pyspark.sql import functions as spark_functions
 
     return (
@@ -592,14 +535,10 @@ def _core_fields_parseable() -> Any:
 
 
 def _select_silver_rows(ranked_dataframe: Any) -> Any:
-    """Return selected non-quarantined rows in stable Silver column order."""
-
     return ranked_dataframe.where(_is_selected_silver_row()).select(*SILVER_COLUMNS)
 
 
 def _select_quality_issue_rows(ranked_dataframe: Any, processed_at: datetime) -> Any:
-    """Return warning, quarantined, and duplicate-rejected rows for audit."""
-
     from pyspark.sql import functions as spark_functions
 
     return (
@@ -611,8 +550,6 @@ def _select_quality_issue_rows(ranked_dataframe: Any, processed_at: datetime) ->
 
 
 def _is_selected_silver_row() -> Any:
-    """Return the predicate for rows written to Silver."""
-
     from pyspark.sql import functions as spark_functions
 
     return (spark_functions.col("dedup_rank") == 1) & (
@@ -621,8 +558,6 @@ def _is_selected_silver_row() -> Any:
 
 
 def _is_quality_evidence_row() -> Any:
-    """Return true when a row needs quality or rejection evidence."""
-
     from pyspark.sql import functions as spark_functions
 
     return (spark_functions.size(spark_functions.col("quality_issue_codes")) > 0) | (
@@ -631,8 +566,6 @@ def _is_quality_evidence_row() -> Any:
 
 
 def _record_action() -> Any:
-    """Classify how a ranked row is handled by the Silver build."""
-
     from pyspark.sql import functions as spark_functions
 
     return (
@@ -669,14 +602,10 @@ def _ensure_evolved_columns(dataframe: Any) -> Any:
 
 
 def _write_silver_iceberg(silver_dataframe: Any, config: SilverTransactionsConfig) -> None:
-    """Write selected Silver rows into the `silver.stg_transactions` Iceberg table."""
-
     write_iceberg_table(silver_dataframe, config.silver_table, ["event_date"], config.write_mode)
 
 
 def _write_quality_issue_iceberg(quality_issue_dataframe: Any, config: SilverTransactionsConfig) -> None:
-    """Write rows needing quality evidence into the `silver.stg_transaction_quality_issues` Iceberg table."""
-
     write_iceberg_table(quality_issue_dataframe, config.silver_quality_table, ["quality_status"], config.write_mode)
 
 
@@ -687,8 +616,6 @@ def _build_result(
     spark_version: str,
     postgres_rows: dict[str, int] | None = None,
 ) -> SilverTransactionsResult:
-    """Build a compact summary for the completed Silver job."""
-
     metrics = _collect_metrics(ranked_dataframe)
 
     return SilverTransactionsResult(
@@ -715,8 +642,6 @@ def _build_result(
 
 
 def _collect_metrics(ranked_dataframe: Any) -> SilverTransactionsMetrics:
-    """Collect Silver evidence metrics in one Spark aggregation."""
-
     from pyspark.sql import functions as spark_functions
 
     selected_row = _is_selected_silver_row()
@@ -758,8 +683,6 @@ def _collect_metrics(ranked_dataframe: Any) -> SilverTransactionsMetrics:
 
 
 def _count_when(condition: Any) -> Any:
-    """Return an aggregate expression that counts rows matching a condition."""
-
     from pyspark.sql import functions as spark_functions
 
     return spark_functions.coalesce(
@@ -769,14 +692,10 @@ def _count_when(condition: Any) -> Any:
 
 
 def _metric_value(metrics_row: Any, column_name: str) -> int:
-    """Return one metric from a Spark Row as a plain Python int."""
-
     return int(metrics_row[column_name] or 0)
 
 
 def _build_quality_report(ranked_dataframe: Any, result: SilverTransactionsResult) -> dict[str, Any]:
-    """Build a detailed data quality report for one Silver run."""
-
     return {
         "report_version": 1,
         "generated_at": result.completed_at,
@@ -807,8 +726,6 @@ def _build_quality_report(ranked_dataframe: Any, result: SilverTransactionsResul
 
 
 def _collect_record_action_counts(ranked_dataframe: Any) -> dict[str, int]:
-    """Count selected, quarantined, and duplicate-rejected row actions."""
-
     return _collect_count_by_column(
         ranked_dataframe.withColumn("_silver_record_action", _record_action()),
         "_silver_record_action",
@@ -816,8 +733,6 @@ def _collect_record_action_counts(ranked_dataframe: Any) -> dict[str, int]:
 
 
 def _collect_quality_issue_counts(ranked_dataframe: Any) -> dict[str, int]:
-    """Count quality issue code occurrences across ranked candidate rows."""
-
     from pyspark.sql import functions as spark_functions
 
     issue_counts = (
@@ -831,8 +746,6 @@ def _collect_quality_issue_counts(ranked_dataframe: Any) -> dict[str, int]:
 
 
 def _collect_nullable_field_missing_counts(ranked_dataframe: Any) -> dict[str, int]:
-    """Count nulls in fields that are intentionally nullable in Silver."""
-
     from pyspark.sql import functions as spark_functions
 
     missing_count_expressions = [
@@ -844,8 +757,6 @@ def _collect_nullable_field_missing_counts(ranked_dataframe: Any) -> dict[str, i
 
 
 def _collect_count_by_column(dataframe: Any, column_name: str) -> dict[str, int]:
-    """Return counts grouped by one small-cardinality column."""
-
     return {
         row[column_name]: int(row["count"])
         for row in dataframe.groupBy(column_name).count().orderBy(column_name).collect()
@@ -853,24 +764,18 @@ def _collect_count_by_column(dataframe: Any, column_name: str) -> dict[str, int]
 
 
 def _write_summary(result: SilverTransactionsResult, output_dir: Path) -> None:
-    """Write a JSON evidence summary next to the Silver Parquet partitions."""
-
     output_dir.mkdir(parents=True, exist_ok=True)
     with (output_dir / SUMMARY_FILE_NAME).open("w", encoding="utf-8") as file:
         json.dump(result.to_dict(), file, indent=2)
 
 
 def _write_quality_report(report: dict[str, Any], report_path: Path) -> None:
-    """Write the detailed Silver data quality report."""
-
     report_path.parent.mkdir(parents=True, exist_ok=True)
     with report_path.open("w", encoding="utf-8") as file:
         json.dump(report, file, indent=2)
 
 
 def _parse_datetime(raw_value: str) -> datetime:
-    """Parse an ISO timestamp for deterministic local test runs."""
-
     value = raw_value.replace("Z", "+00:00")
     parsed_value = datetime.fromisoformat(value)
     if parsed_value.tzinfo is None:
@@ -879,16 +784,12 @@ def _parse_datetime(raw_value: str) -> datetime:
 
 
 def _to_utc_string(value: datetime) -> str:
-    """Format a datetime as a stable UTC ISO string."""
-
     if value.tzinfo is None:
         value = value.replace(tzinfo=UTC)
     return value.astimezone(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the command-line parser for Silver transactions."""
-
     parser = argparse.ArgumentParser(
         description="Build deduplicated Silver transaction Parquet from Bronze."
     )
@@ -916,8 +817,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run Silver transaction deduplication from the command line."""
-
     args = build_parser().parse_args(argv)
     config = SilverTransactionsConfig(
         output_dir=args.output_dir,

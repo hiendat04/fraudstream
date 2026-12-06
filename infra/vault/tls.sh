@@ -18,14 +18,11 @@ fi
 
 umask 077
 
-# CA key and certificate
 openssl req -x509 -newkey rsa:4096 -nodes -days 3650 -subj "/CN=FraudStream Vault CA" -addext "$CA_USAGE" \
   -keyout ca.key -out ca.crt 2>/dev/null
 
-# Vault's server key and CSR
 openssl req -newkey rsa:2048 -nodes -subj "/CN=vault" -keyout vault.key -out vault.csr 2>/dev/null
 
-# Sign the server certificate with the CA
 openssl x509 -req -in vault.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 730 -out vault.crt \
   -extfile <(printf 'subjectAltName=DNS:vault,DNS:fraudstream-vault,DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\n') 2>/dev/null
 

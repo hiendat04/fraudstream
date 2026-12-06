@@ -1,5 +1,3 @@
-"""Tests for counting the Flink job's output topics against the replayed source."""
-
 from __future__ import annotations
 
 import json

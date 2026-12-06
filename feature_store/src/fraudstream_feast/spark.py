@@ -1,11 +1,5 @@
-"""Spark configuration and Iceberg landing tables for the Feast feature store.
-
-Feast's Spark offline store starts its own `SparkSession` from the
-`spark_conf` block in `feature_store.yaml`. That session has to reach the same
-MinIO bucket and the same Iceberg catalog the batch jobs write, so the
-settings are derived here from the very same config dataclasses
-`fraudstream.jobs.warehouse` uses, rather than hand-copied into YAML where
-they could drift.
+"""Feast's Spark settings and Iceberg landing tables, built from the batch jobs' own config,
+so Feast reaches the same MinIO and catalog without a hand-copied YAML.
 """
 
 from __future__ import annotations
@@ -93,8 +87,6 @@ def feast_spark_conf(
     iceberg: IcebergCatalogConfig,
     postgres: PostgresJdbcConfig,
 ) -> dict[str, str]:
-    """Return the Spark settings Feast needs to read and write the Iceberg lakehouse."""
-
     iceberg.validate()
     catalog = iceberg.catalog_name
     conf: dict[str, str] = {
@@ -129,8 +121,6 @@ def feast_spark_conf(
 
 
 def configs_from_env() -> tuple[WarehouseConfig, IcebergCatalogConfig, PostgresJdbcConfig]:
-    """Build all three warehouse configs from the container environment."""
-
     warehouse = WarehouseConfig.from_env()
     iceberg = IcebergCatalogConfig(
         catalog_name=os.environ.get("FRAUDSTREAM_ICEBERG_CATALOG_NAME", "iceberg"),

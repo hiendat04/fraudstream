@@ -1,5 +1,3 @@
-"""Unit tests for the transaction-labels Gold load."""
-
 from __future__ import annotations
 
 import importlib.util
@@ -130,8 +128,6 @@ def _read_iceberg_rows(table: str, iceberg_warehouse_uri: str):
 
 
 def _read_json(path: Path) -> dict:
-    """Read a JSON artifact."""
-
     with path.open("r", encoding="utf-8") as file:
         return json.load(file)
 

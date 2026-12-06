@@ -1,5 +1,3 @@
-"""Tests for the payment the pull API accepts."""
-
 import unittest
 from datetime import UTC, datetime, timedelta
 

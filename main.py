@@ -9,7 +9,6 @@ from fraudstream.generators.offline_transactions import main as generate_offline
 
 
 def main() -> int:
-    """Run the default offline transaction generator."""
     return generate_offline_transactions()
 
 

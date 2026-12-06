@@ -1,5 +1,3 @@
-"""Tests for the client that asks the KServe model for a score."""
-
 import unittest
 
 import httpx

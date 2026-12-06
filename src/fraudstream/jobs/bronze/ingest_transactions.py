@@ -1,10 +1,6 @@
-"""Ingest raw offline transaction CSV files into Bronze Parquet.
+"""Ingest the raw offline CSVs into Bronze, business values kept as raw strings.
 
-Bronze is a raw-preservation layer. This job reads the source CSV partitions
-produced by the offline generator, keeps business values as raw strings, adds
-source metadata, and writes partitioned Parquet for later Silver processing.
-
-Run from the repo root. Credentials come from `. infra/vault/env.sh`. On the laptop:
+Run from the repo root. Credentials come from `. infra/vault/env.sh`. Locally:
 
     PYTHONPATH=src uv run --extra spark --extra storage python -m fraudstream.jobs.bronze.ingest_transactions --write-mode overwrite
 
@@ -120,12 +116,8 @@ class SchemaEvolutionError(ValueError):
 
 @dataclass(frozen=True)
 class BronzeIngestionConfig:
-    """Runtime settings for the Bronze transaction ingestion job.
-
-    `source_dir` is local -- it only holds the generator's `_manifest.json`
-    evidence file (used to discover source files by default). The raw CSV
-    partitions themselves live in MinIO under `source_uri`; the no-manifest
-    fallback lists that prefix directly (see `fraudstream.storage`).
+    """`source_dir` holds only the generator's local `_manifest.json`; the CSVs live in MinIO at
+    `source_uri`, which is listed directly when there is no manifest.
     """
 
     source_dir: Path = DEFAULT_SOURCE_DIR
@@ -150,8 +142,6 @@ class BronzeIngestionConfig:
     to_date: str | None = None
 
     def validate(self) -> None:
-        """Raise ValueError when the ingestion config is not usable."""
-
         if self.write_mode not in SUPPORTED_WRITE_MODES:
             allowed = ", ".join(sorted(SUPPORTED_WRITE_MODES))
             raise ValueError(f"write_mode must be one of: {allowed}")
@@ -166,12 +156,7 @@ class BronzeIngestionConfig:
 
 @dataclass(frozen=True)
 class SourceManifest:
-    """File-discovery metadata read from the raw source manifest.
-
-    `files` holds MinIO URIs (`s3a://...`, or `file://...` in tests) --
-    already-resolved, absolute locations, not paths needing further
-    resolution against a local directory.
-    """
+    """`files` are full MinIO URIs (`file://` in tests)."""
 
     path: Path | None
     created_at: str | None
@@ -180,31 +165,23 @@ class SourceManifest:
 
 @dataclass(frozen=True)
 class SourceFileGroups:
-    """Source CSV file URIs grouped by supported schema version."""
-
     v1_files: tuple[str, ...]
     v2_files: tuple[str, ...]
     unknown_files: tuple[str, ...]
 
     @property
     def has_supported_files(self) -> bool:
-        """Return true when at least one supported source file exists."""
-
         return bool(self.v1_files or self.v2_files)
 
 
 @dataclass(frozen=True)
 class SourceCsvSchemaGroup:
-    """Source CSV file URIs that share the same physical header."""
-
     columns: tuple[str, ...]
     files: tuple[str, ...]
 
 
 @dataclass(frozen=True)
 class BronzeRunContext:
-    """Resolved runtime values shared across one Bronze ingestion run."""
-
     manifest: SourceManifest
     ingest_run_id: str
     ingested_at: datetime
@@ -213,8 +190,6 @@ class BronzeRunContext:
 
 @dataclass(frozen=True)
 class BronzeIngestionResult:
-    """Summary of one Bronze ingestion run."""
-
     source_dir: Path
     source_uri: str
     output_dir: Path
@@ -234,8 +209,6 @@ class BronzeIngestionResult:
     source_commit: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-serializable ingestion summary."""
-
         return {
             "source_dir": str(self.source_dir),
             "source_uri": self.source_uri,
@@ -258,8 +231,6 @@ class BronzeIngestionResult:
 
 
 def ingest_transactions_to_bronze(config: BronzeIngestionConfig) -> BronzeIngestionResult:
-    """Read raw transaction CSV partitions from MinIO and write the Bronze Iceberg table."""
-
     config.validate()
     spark = _build_spark_session(
         config.master, config.retain_ui, config.warehouse, config.iceberg, config.postgres, config.spark_conf
@@ -307,8 +278,6 @@ def ingest_transactions_to_bronze(config: BronzeIngestionConfig) -> BronzeIngest
 
 
 def _build_run_context(config: BronzeIngestionConfig) -> BronzeRunContext:
-    """Resolve manifest and ingestion timestamps for one run."""
-
     manifest = _discover_source_manifest(config)
     if not manifest.files:
         raise FileNotFoundError(f"No source CSV files found under {config.source_dir}")
@@ -330,8 +299,6 @@ def _build_spark_session(
     postgres: PostgresJdbcConfig | None = None,
     spark_conf: dict[str, str] | None = None,
 ) -> Any:
-    """Create a Spark session or raise a clear dependency error."""
-
     try:
         from pyspark.sql import SparkSession
     except ImportError as exc:
@@ -352,8 +319,6 @@ def _build_spark_session(
 
 
 def _discover_source_manifest(config: BronzeIngestionConfig) -> SourceManifest:
-    """Return source files from the manifest when available, otherwise list MinIO."""
-
     manifest_path = config.manifest_path or config.source_dir / "_manifest.json"
     if manifest_path.exists():
         with manifest_path.open("r", encoding="utf-8") as file:
@@ -380,8 +345,6 @@ def _transaction_date(uri: str) -> str:
 
 
 def _in_date_range(files: Sequence[str], from_date: str | None, to_date: str | None) -> tuple[str, ...]:
-    """The files whose transaction_date falls between the two dates, both included."""
-
     return tuple(
         uri for uri in files
         if (from_date is None or _transaction_date(uri) >= from_date) and (to_date is None or _transaction_date(uri) <= to_date)
@@ -420,8 +383,6 @@ def evolve_table_schema(spark: Any, table: str, dataframe: Any) -> list[str]:
 
 
 def _read_raw_source_files(spark: Any, source_files: Sequence[str], warehouse: WarehouseConfig) -> Any:
-    """Read source CSV files by schema version and union them into one DataFrame."""
-
     dataframes = []
     grouped_files = _group_source_files(source_files)
 
@@ -461,8 +422,6 @@ def _read_versioned_csv_files(
     allowed_columns: Sequence[str],
     warehouse: WarehouseConfig,
 ) -> list[Any]:
-    """Read versioned source files while allowing optional evolved columns."""
-
     return [
         _select_raw_columns(_read_csv_files(spark, schema_group.files, schema_group.columns))
         for schema_group in _group_files_by_header(source_files, required_columns, allowed_columns, warehouse)
@@ -475,8 +434,6 @@ def _group_files_by_header(
     allowed_columns: Sequence[str],
     warehouse: WarehouseConfig,
 ) -> tuple[SourceCsvSchemaGroup, ...]:
-    """Group files by physical CSV header after validating the source contract."""
-
     allowed_column_set = set(allowed_columns)
     grouped_files: dict[tuple[str, ...], list[str]] = {}
 
@@ -508,8 +465,6 @@ def _validate_source_header(
     required_columns: Sequence[str],
     allowed_columns: Sequence[str],
 ) -> None:
-    """Validate a source header without requiring every evolved column."""
-
     header_column_set = set(header_columns)
     allowed_column_set = set(allowed_columns)
     duplicate_columns = _duplicate_values(header_columns)
@@ -525,8 +480,6 @@ def _validate_source_header(
 
 
 def _duplicate_values(values: Sequence[str]) -> list[str]:
-    """Return duplicate values in first-seen order."""
-
     seen: set[str] = set()
     duplicates: list[str] = []
     for value in values:
@@ -537,8 +490,6 @@ def _duplicate_values(values: Sequence[str]) -> list[str]:
 
 
 def _union_raw_dataframes(dataframes: Sequence[Any]) -> Any:
-    """Union raw DataFrames that may have different optional columns."""
-
     dataframe = dataframes[0]
     for next_dataframe in dataframes[1:]:
         dataframe = dataframe.unionByName(next_dataframe, allowMissingColumns=True)
@@ -546,8 +497,6 @@ def _union_raw_dataframes(dataframes: Sequence[Any]) -> Any:
 
 
 def _group_source_files(source_files: Sequence[str]) -> SourceFileGroups:
-    """Group source file URIs by the schema version encoded in their partition path."""
-
     v1_files: list[str] = []
     v2_files: list[str] = []
     unknown_files: list[str] = []
@@ -568,14 +517,10 @@ def _group_source_files(source_files: Sequence[str]) -> SourceFileGroups:
 
 
 def _has_schema_version(uri: str, schema_version: str) -> bool:
-    """Return true when the URI contains a schema-version partition marker."""
-
     return f"schema_version={schema_version}/" in uri
 
 
 def _source_schema(column_names: Sequence[str]) -> Any:
-    """Build a nullable string schema for source CSV fields."""
-
     from pyspark.sql import types as spark_types
 
     fields = [spark_types.StructField(column_name, spark_types.StringType(), nullable=True) for column_name in column_names]
@@ -584,14 +529,6 @@ def _source_schema(column_names: Sequence[str]) -> Any:
 
 
 def _read_csv_files(spark: Any, source_files: Sequence[str], source_columns: Sequence[str]) -> Any:
-    """Read CSV files using a raw-preserving parser configuration.
-
-    `source_files` are already `s3a://`/`file://` URI strings, and Spark's
-    own CSV reader already handles either scheme natively (via the Hadoop
-    S3A config `configure_object_storage` sets up) -- no local-vs-MinIO
-    branching needed here.
-    """
-
     schema = _source_schema(source_columns)
     dataframe = (
         spark.read.option("header", "true")
@@ -629,8 +566,6 @@ def _bronze_table(config: BronzeIngestionConfig) -> str:
 
 
 def _write_bronze_iceberg(bronze_dataframe: Any, config: BronzeIngestionConfig) -> list[str]:
-    """Write Bronze rows into the `bronze.raw_transactions` Iceberg table on MinIO; return the columns an append added."""
-
     table = _bronze_table(config)
     added_columns: list[str] = []
     if config.write_mode == "append" and bronze_dataframe.sparkSession.catalog.tableExists(table):
@@ -645,15 +580,9 @@ def _write_bronze_postgres(
     context: BronzeRunContext,
     config: BronzeIngestionConfig,
 ) -> int:
-    """Write the ingest-run audit row, then the newest days of raw Bronze rows, to PostgreSQL.
-
-    `raw_transactions._ingest_run_id` references `raw_transaction_ingest_runs`,
-    so on a full refresh both tables are truncated together first (PostgreSQL
-    resolves the foreign-key order), then each table is appended in
-    parent-then-child order so the reference is always valid on insert. The
-    raw rows are a window read back from Iceberg, replaced on every run, so on
-    an append run only raw_transactions is truncated and the run history stays.
-    Returns the raw rows written.
+    """Truncate both tables together on a full refresh, then append the audit row before the raw
+    rows that reference it. The raw rows are a window replaced on every run, so an append run
+    truncates only raw_transactions and keeps the run history. Returns the raw rows written.
     """
 
     ingest_runs_table = "bronze.raw_transaction_ingest_runs"
@@ -673,13 +602,7 @@ def _write_bronze_postgres(
 
 
 def _cast_bronze_dates_for_postgres(bronze_dataframe: Any) -> Any:
-    """Cast Bronze's raw string date partitions to `date` for the Postgres DDL's `DATE` columns.
-
-    `ingest_date`/`transaction_date` stay plain strings everywhere else --
-    including the Iceberg table -- to match Bronze's raw-preservation
-    contract; only the PostgreSQL write needs this cast, since
-    `bronze.raw_transactions` declares both columns `DATE NOT NULL`.
-    """
+    """Bronze keeps its dates as strings; only PostgreSQL's DATE columns need the cast."""
 
     from pyspark.sql import functions as spark_functions
 
@@ -694,8 +617,6 @@ def _build_ingest_run_dataframe(
     context: BronzeRunContext,
     config: BronzeIngestionConfig,
 ) -> Any:
-    """Build the single-row audit DataFrame for `bronze.raw_transaction_ingest_runs`."""
-
     from pyspark.sql import types as spark_types
 
     schema = spark_types.StructType(
@@ -755,8 +676,6 @@ def _add_bronze_metadata(
     source_system: str,
     source_dataset: str,
 ) -> Any:
-    """Add source metadata and partition columns to raw transaction rows."""
-
     from pyspark.sql import Window
     from pyspark.sql import functions as spark_functions
 
@@ -805,8 +724,6 @@ def _build_ingestion_result(
     context: BronzeRunContext,
     spark_version: str,
 ) -> BronzeIngestionResult:
-    """Build a compact summary for the completed ingestion run."""
-
     row_count = bronze_dataframe.count()
     duplicate_transaction_id_count = _count_duplicate_transaction_ids(bronze_dataframe)
     schema_versions = _collect_distinct_values(bronze_dataframe, "schema_version")
@@ -832,8 +749,6 @@ def _build_ingestion_result(
 
 
 def _count_duplicate_transaction_ids(bronze_dataframe: Any) -> int:
-    """Count transaction IDs that appear more than once in Bronze."""
-
     from pyspark.sql import functions as spark_functions
 
     return (
@@ -845,8 +760,6 @@ def _count_duplicate_transaction_ids(bronze_dataframe: Any) -> int:
 
 
 def _collect_distinct_values(dataframe: Any, column_name: str) -> tuple[str, ...]:
-    """Collect sorted distinct non-null values from one DataFrame column."""
-
     from pyspark.sql import functions as spark_functions
 
     return tuple(
@@ -862,16 +775,12 @@ def _collect_distinct_values(dataframe: Any, column_name: str) -> tuple[str, ...
 
 
 def _write_summary(result: BronzeIngestionResult, output_dir: Path) -> None:
-    """Write a JSON evidence summary next to the Bronze Parquet partitions."""
-
     output_dir.mkdir(parents=True, exist_ok=True)
     with (output_dir / SUMMARY_FILE_NAME).open("w", encoding="utf-8") as file:
         json.dump(result.to_dict(), file, indent=2)
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the command-line parser for Bronze transaction ingestion."""
-
     parser = argparse.ArgumentParser(description="Ingest raw transaction CSV files into the Bronze Iceberg table.")
     parser.add_argument(
         "--source-dir",
@@ -908,8 +817,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run Bronze transaction ingestion from the command line."""
-
     args = build_parser().parse_args(argv)
     config = BronzeIngestionConfig(
         source_dir=args.source_dir,

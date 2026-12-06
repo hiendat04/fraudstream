@@ -1,5 +1,3 @@
-"""Shared Airflow DAG settings and command construction."""
-
 from __future__ import annotations
 
 import os
@@ -54,8 +52,6 @@ DEFAULT_ARGS = {
 def verify_source_manifest(
     source_dir: str, *, minio_access_key: str, minio_secret_key: str, lakefs_access_key: str, lakefs_secret_key: str
 ) -> dict[str, Any]:
-    """The source manifest's quality gate, with the keys from the minio and lakefs connections."""
-
     warehouse = WarehouseConfig(
         uri=os.environ.get("FRAUDSTREAM_WAREHOUSE_URI", DEFAULT_WAREHOUSE_URI),
         endpoint=os.environ.get("MINIO_ENDPOINT", DEFAULT_MINIO_ENDPOINT),
@@ -69,8 +65,6 @@ def verify_source_manifest(
 
 
 def project_python_command(module: str, arguments: str) -> str:
-    """Return a BashOperator command that uses Airflow-managed project paths."""
-
     normalized_arguments = " ".join(
         line.strip() for line in arguments.splitlines() if line.strip()
     )
@@ -93,14 +87,10 @@ SPARK_CONF_ARGUMENTS = (
 
 
 def spark_job_command(module: str, arguments: str) -> str:
-    """Like project_python_command, plus the Spark settings from the `fraudstream_spark_conf` Variable."""
-
     return project_python_command(module, f"{arguments}\n{SPARK_CONF_ARGUMENTS}")
 
 
 def rag_command(step: str, arguments: str) -> str:
-    """Run one step of the RAG pipeline, with the lakehouse and Feast helpers it reuses on the path."""
-
     normalized_arguments = " ".join(
         line.strip() for line in arguments.splitlines() if line.strip()
     )
@@ -116,8 +106,6 @@ def rag_command(step: str, arguments: str) -> str:
 
 
 def monitoring_command(module: str, arguments: str) -> str:
-    """Like project_python_command, with the drift check and the code it reuses on the path."""
-
     normalized_arguments = " ".join(
         line.strip() for line in arguments.splitlines() if line.strip()
     )

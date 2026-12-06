@@ -54,8 +54,6 @@ NO_BROADCAST = "-1"
 
 
 def strategy_conf(strategy: str) -> dict[str, str]:
-    """The Spark settings one strategy runs with."""
-
     settings = {
         "baseline": {"spark.sql.adaptive.enabled": "false", "spark.sql.autoBroadcastJoinThreshold": NO_BROADCAST},
         "adaptive": {
@@ -108,8 +106,6 @@ def stage_spread(stage_summaries: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def run_benchmark(spark: Any, strategy: str, buckets: int, catalog: str) -> float:
-    """Join transactions to the city and category dimensions with one strategy; return the seconds it took."""
-
     from pyspark.sql import functions as F
 
     def join(left: Any, right: Any, key: str) -> Any:
@@ -160,8 +156,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run one strategy and write data/benchmarks/skew_<strategy>.json."""
-
     args = build_parser().parse_args(argv)
     iceberg = iceberg_config_from_args(args)
     conf = {

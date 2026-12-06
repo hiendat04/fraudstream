@@ -1,5 +1,3 @@
-"""Configuration, read from environment variables."""
-
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings
 

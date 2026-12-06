@@ -70,8 +70,6 @@ class IcebergCatalogConfig:
     warehouse_uri: str = DEFAULT_WAREHOUSE_URI
 
     def validate(self) -> None:
-        """Reject an unknown catalog type."""
-
         if self.catalog_type not in SUPPORTED_ICEBERG_CATALOG_TYPES:
             allowed = ", ".join(sorted(SUPPORTED_ICEBERG_CATALOG_TYPES))
             raise ValueError(f"catalog_type must be one of: {allowed}")
@@ -79,8 +77,6 @@ class IcebergCatalogConfig:
 
 @dataclass(frozen=True)
 class PostgresJdbcConfig:
-    """How Spark reaches PostgreSQL."""
-
     host: str = DEFAULT_POSTGRES_HOST
     port: int = DEFAULT_POSTGRES_PORT
     database: str = DEFAULT_POSTGRES_DATABASE
@@ -89,8 +85,6 @@ class PostgresJdbcConfig:
 
     @property
     def url(self) -> str:
-        """The JDBC URL."""
-
         return f"jdbc:postgresql://{self.host}:{self.port}/{self.database}"
 
 
@@ -101,8 +95,6 @@ def warehouse_path(uri: str, *parts: str) -> str:
 
 
 def add_warehouse_arguments(parser: argparse.ArgumentParser) -> None:
-    """Add the MinIO flags to a job's parser."""
-
     parser.add_argument(
         "--warehouse-uri",
         default=_env_value("FRAUDSTREAM_WAREHOUSE_URI", DEFAULT_WAREHOUSE_URI),
@@ -118,8 +110,6 @@ def add_warehouse_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def warehouse_config_from_args(args: argparse.Namespace) -> WarehouseConfig:
-    """The MinIO settings from parsed flags."""
-
     return WarehouseConfig(
         uri=args.warehouse_uri,
         endpoint=args.minio_endpoint,
@@ -140,8 +130,6 @@ def _lakefs_from_env() -> dict[str, str]:
 
 
 def add_iceberg_arguments(parser: argparse.ArgumentParser) -> None:
-    """Add the Iceberg catalog flags to a job's parser."""
-
     parser.add_argument(
         "--iceberg-catalog-name",
         default=_env_value("FRAUDSTREAM_ICEBERG_CATALOG_NAME", DEFAULT_ICEBERG_CATALOG_NAME),
@@ -161,8 +149,6 @@ def add_iceberg_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def iceberg_config_from_args(args: argparse.Namespace) -> IcebergCatalogConfig:
-    """The Iceberg settings from parsed flags."""
-
     return IcebergCatalogConfig(
         catalog_name=args.iceberg_catalog_name,
         catalog_type=args.iceberg_catalog_type,
@@ -171,8 +157,6 @@ def iceberg_config_from_args(args: argparse.Namespace) -> IcebergCatalogConfig:
 
 
 def add_postgres_arguments(parser: argparse.ArgumentParser) -> None:
-    """Add the PostgreSQL flags to a job's parser."""
-
     parser.add_argument("--postgres-host", default=_env_value("POSTGRES_HOST", DEFAULT_POSTGRES_HOST))
     parser.add_argument("--postgres-port", type=int, default=_env_int("POSTGRES_PORT", DEFAULT_POSTGRES_PORT))
     parser.add_argument("--postgres-db", default=_env_value("POSTGRES_DB", DEFAULT_POSTGRES_DATABASE))
@@ -181,8 +165,6 @@ def add_postgres_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def postgres_config_from_args(args: argparse.Namespace) -> PostgresJdbcConfig:
-    """The PostgreSQL settings from parsed flags."""
-
     return PostgresJdbcConfig(
         host=args.postgres_host,
         port=args.postgres_port,
@@ -295,8 +277,6 @@ def postgres_window(dataframe: Any, date_column: str, days: int) -> Any:
 
 
 def write_postgres_copy(rows: Any, table: str, postgres: PostgresJdbcConfig, mode: str = "overwrite") -> int:
-    """Write the PostgreSQL copy and return its row count."""
-
     write_jdbc_table(rows, table, postgres, mode=mode)
     return rows.count()
 
@@ -349,8 +329,6 @@ def truncate_tables_cascade(spark: Any, tables: Sequence[str], postgres: Postgre
 
 
 def required_env(name: str) -> str:
-    """A credential from the environment, or an error."""
-
     value = os.environ.get(name)
     if not value:
         raise RuntimeError(f"{name} is not set")
@@ -365,13 +343,9 @@ def _add_secret_argument(parser: argparse.ArgumentParser, flag: str, name: str) 
 
 
 def _env_value(name: str, default: str) -> str:
-    """An environment variable, or the default."""
-
     return os.environ.get(name, default)
 
 
 def _env_int(name: str, default: int) -> int:
-    """An integer environment variable, or the default."""
-
     raw_value = os.environ.get(name)
     return int(raw_value) if raw_value else default

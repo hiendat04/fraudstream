@@ -1,5 +1,3 @@
-"""Tests for the request metrics both APIs share."""
-
 import urllib.request
 
 from fastapi import FastAPI, HTTPException

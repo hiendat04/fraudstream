@@ -302,8 +302,7 @@ services:
   trino:
     image: trinodb/trino:483
     container_name: fraudstream-trino
-    # Host port defaults to 18082, not Trino's usual 8080: see the minio
-    # service's port comment above -- 8080 is another common squat target.
+    # 18082, not 8080: other local tools often hold 8080.
     ports:
       - "${TRINO_PORT:-18082}:8080"
     environment:
@@ -337,13 +336,9 @@ services:
       start_period: 10s
 
   redisinsight:
-    # Browser UI for inspecting the Feast online store, the counterpart to
-    # MinIO's console for the offline store. Nothing depends on it; it is a
-    # read-only inspection tool.
+    # Browser UI for the Feast online store. Nothing depends on it.
     image: redis/redisinsight:2.70
     container_name: fraudstream-redisinsight
-    # Host port continues the 1808x convention used by kafka-ui/airflow/trino
-    # above; 5540 is RedisInsight's own port inside the container.
     ports:
       - "${REDISINSIGHT_PORT:-18084}:5540"
     volumes:

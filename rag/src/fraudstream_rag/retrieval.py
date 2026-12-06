@@ -42,8 +42,6 @@ def search(
     top_k: int = 5,
     embed_texts: Callable[[list[str]], np.ndarray] = embed,
 ) -> list[dict[str, Any]]:
-    """The top_k nearest chunks, nearest first, each with its cosine distance."""
-
     features = [f"{FEATURE_VIEW}:{name}" for name in RETURNED]
     response = store.retrieve_online_documents_v2(
         features=features,

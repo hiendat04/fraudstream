@@ -21,8 +21,6 @@ REPORT_DIR = "{{ var.value.fraudstream_maintenance_dir }}"
 
 
 def maintenance_command(action: str) -> str:
-    """Run one maintenance action, `compact` or `expire`, on every table."""
-
     tables = "\n".join(f"--{action} {table}" for table in TABLES)
     return spark_job_command(
         "fraudstream.jobs.maintenance.iceberg_tables",

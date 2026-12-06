@@ -31,8 +31,6 @@ UNKNOWN_VERSION = "unknown"
 
 
 def registry_reference(model_uri: str) -> tuple[str, str] | None:
-    """The registered name and version (or "@alias") a models:/ URI points at."""
-
     if not model_uri.startswith("models:/"):
         return None
     path = model_uri.removeprefix("models:/")
@@ -47,8 +45,6 @@ def registry_reference(model_uri: str) -> tuple[str, str] | None:
 
 
 class FraudPredictor(Model):
-    """Loads the model from the MLflow registry and scores requests with it."""
-
     def __init__(self, name: str, model_uri: str, tracking_uri: str | None = None):
         super().__init__(name)
         self.model_uri = model_uri
@@ -59,8 +55,6 @@ class FraudPredictor(Model):
         self.threshold: float | None = None
 
     def load(self) -> bool:
-        """Fetch the model from the registry and remember the fields it expects."""
-
         import mlflow
 
         if self.tracking_uri:
@@ -93,8 +87,6 @@ class FraudPredictor(Model):
         return self.ready
 
     def predict(self, payload: dict, headers: dict[str, str] | None = None) -> dict:
-        """Return how likely each payment is to be fraud, from 0 to 1, and who answered."""
-
         import pandas as pd
 
         instances = payload["instances"]
@@ -118,8 +110,6 @@ class FraudPredictor(Model):
 
 
 def main() -> None:
-    """Entry point for the container."""
-
     predictor = FraudPredictor(
         name=os.environ.get("MODEL_NAME", MODEL_NAME),
         model_uri=os.environ["MODEL_URI"],

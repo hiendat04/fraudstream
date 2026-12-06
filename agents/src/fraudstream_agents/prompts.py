@@ -53,14 +53,10 @@ def register(registry, name: str, template: str) -> tuple[int, bool]:
 
 
 def promote(registry, name: str, version: int, alias: str = "production") -> None:
-    """Point an alias of the prompt at one version."""
-
     registry.set_prompt_alias(name, alias, version)
 
 
 def configmap(name: str, version: int, template: str, namespace: str = "kagent") -> dict:
-    """The ConfigMap an Agent reads its system prompt from, saying which MLflow version it holds."""
-
     return {
         "apiVersion": "v1",
         "kind": "ConfigMap",

@@ -14,9 +14,8 @@ from xgboost.tracker import RabitTracker
 
 from fraudstream_ml.train import BASE_PARAMS, scale_pos_weight
 
-# The native API spells a few settings differently, and rejects nothing it does
-# not recognise -- an untranslated name is silently ignored, so a model would
-# quietly train with the default learning rate instead of the tuned one.
+# The native API spells a few settings differently and silently ignores names it doesn't
+# know, so an untranslated setting would train with its default.
 SKLEARN_TO_NATIVE = {"learning_rate": "eta", "random_state": "seed"}
 
 # These are arguments to xgboost.train itself, not model parameters.
@@ -24,13 +23,8 @@ NOT_PARAMETERS = frozenset({"n_estimators", "early_stopping_rounds"})
 
 
 def shard_for_rank(data: Any, rank: int, world_size: int) -> Any:
-    """Return the slice of the data this worker trains on.
-
-    Rows are dealt out one at a time, so every worker gets an interleaved
-    sample of the whole period rather than one contiguous block of it. That
-    matters here because the data is ordered by time: contiguous blocks would
-    hand each worker a different few weeks, and a worker whose weeks happened
-    to contain little fraud would contribute almost nothing.
+    """This worker's rows, dealt out one at a time. The data is ordered by time, so contiguous
+    blocks would give each worker a different few weeks, some with almost no fraud.
     """
 
     if world_size < 1:
@@ -41,8 +35,6 @@ def shard_for_rank(data: Any, rank: int, world_size: int) -> Any:
 
 
 def native_params(params: dict[str, Any] | None, labels: Any) -> dict[str, Any]:
-    """Translate the sklearn-style settings into what xgboost.train expects."""
-
     settings = {**BASE_PARAMS, **(params or {})}
     translated = {
         SKLEARN_TO_NATIVE.get(name, name): value
@@ -54,10 +46,7 @@ def native_params(params: dict[str, Any] | None, labels: Any) -> dict[str, Any]:
 
 
 def worker_identity() -> tuple[int, int, str, int]:
-    """Read this worker's rank and the tracker's address from the environment.
-
-    Kubeflow sets these on every training pod it starts.
-    """
+    """Kubeflow sets this worker's rank and the tracker's address on every training pod."""
 
     return (
         int(os.environ["DMLC_TASK_ID"]),
@@ -90,11 +79,8 @@ def train_distributed(
     early_stopping_rounds: int = 50,
     model_path: str | Path | None = None,
 ) -> xgb.Booster:
-    """Train one worker's share of the data, synchronizing with the others as it goes.
-
-    Every worker runs this. Each holds a different slice of the rows, and they
-    exchange split statistics at each step, so the trees they build are the
-    trees a single machine would have built on all the data.
+    """Each worker holds a slice of the rows and they exchange split statistics at each step,
+    so the trees match what one machine would build on all the data.
     """
 
     if len(train_features) != len(train_labels):
@@ -115,7 +101,6 @@ def train_distributed(
         tracker = RabitTracker(host_ip="0.0.0.0", n_workers=world_size, port=tracker_port)
         tracker.start()
 
-    # 
     with coll.CommunicatorContext(
         dmlc_tracker_uri=tracker_uri,
         dmlc_tracker_port=tracker_port,
@@ -151,10 +136,7 @@ def train_distributed(
 
 
 def booster_to_classifier(model_path: str | Path) -> XGBClassifier:
-    """Load a saved model back into the sklearn wrapper so evaluate() can score it.
-
-    Evaluation asks for predict_proba, which the native Booster does not offer.
-    """
+    """evaluate() needs predict_proba, which the native Booster lacks."""
 
     classifier = XGBClassifier()
     classifier.load_model(Path(model_path))

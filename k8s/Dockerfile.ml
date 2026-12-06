@@ -15,9 +15,8 @@ ENV JAVA_HOME=/usr/lib/jvm/default-java
 ENV PYTHONPATH=/opt/fraudstream/ml/src
 ENV FEAST_REPO_PATH=/opt/fraudstream/feature_store/feature_repo
 
-# XGBoost drags in NVIDIA's GPU collective libraries, which are close to 300MB
-# and useless here -- this cluster has no GPU and the training runs on CPU.
-# Dropped in the same step as the install so the layer never carries them.
+# XGBoost pulls in about 300 MB of NVIDIA GPU libraries; training runs on CPU, so they're
+# removed in the same step and never reach a layer.
 RUN pip install --no-cache-dir \
     "feast[spark,postgres,redis]==0.66.0" \
     "pyspark==4.1.2" \
@@ -29,10 +28,8 @@ RUN pip install --no-cache-dir \
     "mlflow==3.16.0" \
     && pip freeze | grep -i '^nvidia-' | cut -d= -f1 | xargs -r pip uninstall --yes
 
-# Fetch the Spark jars now, while the build still has a network. A fresh pod
-# starts with an empty Ivy cache, so without this every run would spend its
-# first minutes pulling these from Maven -- and would fail outright on a node
-# that cannot reach the internet.
+# The Spark jars, fetched at build time: a fresh pod has an empty Ivy cache and would
+# otherwise download them from Maven on every run.
 RUN python -c "\
 from pyspark.sql import SparkSession; \
 SparkSession.builder.master('local[1]').appName('jar-prefetch') \
@@ -42,8 +39,7 @@ SparkSession.builder.master('local[1]').appName('jar-prefetch') \
 COPY ml/src /opt/fraudstream/ml/src
 COPY feature_store/feature_repo /opt/fraudstream/feature_store/feature_repo
 
-# The Feast config reads these from the environment. Inside the cluster the
-# lakehouse answers to its Docker network service names rather than localhost.
+# Feast reads these; in the cluster the stores answer to their Compose service names.
 ENV POSTGRES_HOST=postgres
 ENV POSTGRES_PORT=5432
 ENV POSTGRES_DB=fraudstream
@@ -54,8 +50,5 @@ ENV FRAUDSTREAM_WAREHOUSE_URI=s3a://fraudstream/warehouse
 ENV FEAST_SPARK_MASTER=local[4]
 # Spark's default 1g heap is far below the 4Gi the retrieve pod requests.
 ENV SPARK_DRIVER_MEMORY=3g
-
-# Usernames and passwords are deliberately absent: they arrive as environment
-# variables at run time so they are never baked into the image.
 
 WORKDIR /opt/fraudstream

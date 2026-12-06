@@ -71,8 +71,6 @@ def summarize(
     window_end: date,
     min_rows: int = MIN_ROWS,
 ) -> DriftSummary:
-    """Score every model input of the window against the reference."""
-
     missing = [name for name in reference.features if name not in frame.columns]
     if missing:
         raise ValueError(f"the window has no column for these model inputs: {', '.join(missing)}")

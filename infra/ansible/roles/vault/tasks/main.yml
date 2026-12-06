@@ -35,7 +35,7 @@
   delay: 2
   changed_when: false
 
-- name: Copy the laptop's Vault snapshot
+- name: Copy the local Vault snapshot
   ansible.builtin.copy:
     src: ~/.fraudstream/vault.snap
     dest: "{{ fraudstream_dir }}/vault.snap"

@@ -1,5 +1,3 @@
-"""Governance model shared by the DataHub publisher and its tests."""
-
 from __future__ import annotations
 
 import json
@@ -19,8 +17,6 @@ DEFAULT_PLATFORM_INSTANCE = "fraudstream-local"
 
 @dataclass(frozen=True)
 class DatasetRef:
-    """A DataHub dataset plus the minimum metadata needed to describe it."""
-
     platform: str
     name: str
     layer: str
@@ -40,8 +36,6 @@ class DatasetRef:
 
 @dataclass(frozen=True)
 class PipelineSpec:
-    """A governed Airflow pipeline and its table-level dependencies."""
-
     pipeline_id: str
     title: str
     dag_id: str
@@ -53,8 +47,6 @@ class PipelineSpec:
 
 @dataclass(frozen=True)
 class ContractDataset:
-    """One dataset covered by a repository-owned data contract."""
-
     name: str
     grain: str
     required_fields: tuple[str, ...]
@@ -62,8 +54,6 @@ class ContractDataset:
 
 @dataclass(frozen=True)
 class ContractRule:
-    """A contract rule evaluated from a pipeline quality artifact."""
-
     rule_id: str
     target: str
     description: str
@@ -73,8 +63,6 @@ class ContractRule:
 
 @dataclass(frozen=True)
 class ContractSpec:
-    """A validated FraudStream data-contract document."""
-
     contract_id: str
     version: str
     status: str
@@ -87,8 +75,6 @@ class ContractSpec:
 
 @dataclass(frozen=True)
 class ValidationResult:
-    """The result sent to a DataHub custom assertion."""
-
     rule: ContractRule
     status: str
     message: str
@@ -303,8 +289,6 @@ def selected_pipelines(pipeline_id: str | None) -> tuple[PipelineSpec, ...]:
 
 
 def pipeline_datasets(pipelines: tuple[PipelineSpec, ...]) -> tuple[DatasetRef, ...]:
-    """The datasets these pipelines read or write, each once."""
-
     found: dict[str, DatasetRef] = {}
     for pipeline in pipelines:
         for dataset in (*pipeline.inputs, *pipeline.outputs):
@@ -313,12 +297,10 @@ def pipeline_datasets(pipelines: tuple[PipelineSpec, ...]) -> tuple[DatasetRef, 
 
 
 class ContractError(ValueError):
-    """Raised when a repository data contract is malformed or inconsistent."""
+    pass
 
 
 def load_contracts(contract_dir: Path) -> tuple[ContractSpec, ...]:
-    """Load and structurally validate all FraudStream contract YAML files."""
-
     contracts = tuple(_load_contract(path) for path in sorted(contract_dir.glob("*.contract.yaml")))
     if not contracts:
         raise ContractError(f"no contract files found in {contract_dir}")

@@ -6,10 +6,8 @@
 #   docker build -f k8s/Dockerfile.serving -t dev.local/fraudstream-serving:dev .
 FROM python:3.12-slim
 
-# kserve 0.20.0 asks for psutil below 6.0, and no release in that range ships a
-# ready-built package for Apple Silicon's processor. It has to be compiled, so a
-# compiler is installed, used, and removed again in this one step. Left in, it
-# would sit in the image for no reason.
+# kserve 0.20 needs psutil below 6.0, which has no arm64 wheel: the compiler is installed,
+# used and removed in this one step.
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends gcc libc6-dev \
     && pip install --no-cache-dir \

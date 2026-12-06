@@ -29,8 +29,6 @@ TOOL_DURATION = Histogram(
 
 
 class Settings(BaseSettings):
-    """Which server this pod runs, and where its APIs are."""
-
     mcp_server: Literal["context", "risk"]
     context_api_url: str = "http://context-api.fraudstream-apis.svc.cluster.local"
     inference_api_url: str = "http://inference-api.fraudstream-apis.svc.cluster.local"
@@ -49,8 +47,6 @@ class ToolCallError(ToolError):
 
 
 def outcome(status: int) -> str:
-    """How a tool call ended, from its API's status code."""
-
     if 200 <= status < 300:
         return OK
     if status == 404:

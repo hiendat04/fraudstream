@@ -1,5 +1,3 @@
-"""Tests for the JSON log lines and the probe filter."""
-
 import json
 import logging
 import sys

@@ -52,8 +52,6 @@ def model_failed(reason: str, error: Exception, seconds: float) -> None:
 
 
 def scored(answer: ModelAnswer, seconds: float, found: dict[str, bool]) -> None:
-    """Record one answered payment: who answered, how fast, the score, and missing history."""
-
     MODEL_DURATION.labels(answer.version).observe(seconds)
     SCORES.labels(answer.version).observe(answer.probability)
     trace.get_current_span().set_attribute("model.version", answer.version)

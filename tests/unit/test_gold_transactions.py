@@ -1,5 +1,3 @@
-"""Unit tests for Gold transaction table builds."""
-
 from __future__ import annotations
 
 import importlib.util
@@ -516,8 +514,6 @@ def _iceberg_table_exists(table: str, iceberg_warehouse_uri: str) -> bool:
 
 
 def _read_json(path: Path) -> dict:
-    """Read a JSON artifact."""
-
     with path.open("r", encoding="utf-8") as file:
         return json.load(file)
 

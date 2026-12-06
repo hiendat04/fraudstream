@@ -1,8 +1,4 @@
-"""Replay generated transaction events to Kafka for Flink consumption.
-
-The streaming generator creates a deterministic JSONL topic log. This module
-publishes that log to Kafka so a Flink job can consume the same event contract
-used by the local source data.
+"""Replay the streaming generator's JSONL log to Kafka for the Flink job.
 
 Run from the repo root, with Kafka up (`docker compose up -d kafka kafka-topic-init kafka-ui`):
 
@@ -34,8 +30,6 @@ SUPPORTED_TIME_MODES = {"fixed_rate", "produced_at"}
 
 @dataclass(frozen=True)
 class ReplayConfig:
-    """Runtime settings for replaying generated stream events to Kafka."""
-
     source_path: Path = DEFAULT_SOURCE_PATH
     topic: str = DEFAULT_TOPIC
     bootstrap_servers: str = DEFAULT_BOOTSTRAP_SERVERS
@@ -50,8 +44,6 @@ class ReplayConfig:
     client_id: str = "fraudstream-replay-producer"
 
     def validate(self) -> None:
-        """Raise ValueError when replay settings are not usable."""
-
         if self.time_mode not in SUPPORTED_TIME_MODES:
             raise ValueError(f"time_mode must be one of {sorted(SUPPORTED_TIME_MODES)}")
         if self.events_per_second < 0:
@@ -78,15 +70,11 @@ class ReplayConfig:
 
 @dataclass(frozen=True)
 class SourceEvent:
-    """One parsed source event plus its source-log position."""
-
     line_number: int
     record: StreamRecord
 
 
 class ReplayPacer:
-    """Apply replay timing between published events."""
-
     def __init__(self, config: ReplayConfig) -> None:
         self._config = config
         self._next_fixed_publish = time.monotonic()
@@ -94,8 +82,6 @@ class ReplayPacer:
         self._previous_produced_at: datetime | None = None
 
     def wait_before_publish(self, record: StreamRecord) -> None:
-        """Sleep if the configured replay mode requires pacing."""
-
         if self._config.time_mode == "fixed_rate":
             self._wait_for_fixed_rate()
             return
@@ -131,16 +117,12 @@ class ReplayPacer:
 
 
 class KafkaPublisher:
-    """Publish JSONL stream records to Kafka."""
-
     def __init__(self, config: ReplayConfig) -> None:
         self._config = config
         self._producer: Any | None = None
         self._delivery_errors: list[str] = []
 
     def open(self) -> None:
-        """Create the Kafka producer."""
-
         try:
             from confluent_kafka import Producer
         except ImportError as exc:
@@ -158,8 +140,6 @@ class KafkaPublisher:
         )
 
     def publish(self, record: StreamRecord) -> None:
-        """Publish one stream record to Kafka."""
-
         if self._producer is None:
             raise RuntimeError("Kafka producer is not open")
 
@@ -183,8 +163,6 @@ class KafkaPublisher:
             raise RuntimeError(f"Kafka delivery failed: {sample}")
 
     def metadata(self) -> dict[str, Any]:
-        """Return Kafka target metadata for the replay summary."""
-
         return {
             "bootstrap_servers": self._config.bootstrap_servers,
             "topic": self._config.topic,
@@ -198,8 +176,6 @@ class KafkaPublisher:
 
 
 def replay_stream(config: ReplayConfig) -> dict[str, Any]:
-    """Replay source events to Kafka and return a run summary."""
-
     config.validate()
     if not config.source_path.exists():
         raise FileNotFoundError(f"source_path does not exist: {config.source_path}")
@@ -251,8 +227,6 @@ def replay_stream(config: ReplayConfig) -> dict[str, Any]:
 
 
 def _iter_source_events(config: ReplayConfig) -> Iterator[SourceEvent]:
-    """Yield parsed source events from the JSONL replay log."""
-
     yielded_count = 0
     with config.source_path.open("r", encoding="utf-8") as file:
         for line_number, line in enumerate(file, start=1):
@@ -270,16 +244,12 @@ def _iter_source_events(config: ReplayConfig) -> Iterator[SourceEvent]:
 
 
 def _prepare_record_for_replay(record: StreamRecord, topic: str) -> StreamRecord:
-    """Return a record copy with the replay topic applied."""
-
     replay_record = dict(record)
     replay_record["topic"] = topic
     return replay_record
 
 
 def _validate_source_record(record: StreamRecord, line_number: int) -> None:
-    """Validate the minimum envelope fields required for replay."""
-
     required_fields = ["topic", "partition_key", "produced_at", "headers", "value"]
     missing_fields = [field for field in required_fields if field not in record]
     if missing_fields:
@@ -287,8 +257,6 @@ def _validate_source_record(record: StreamRecord, line_number: int) -> None:
 
 
 def _encode_headers(record: StreamRecord) -> list[tuple[str, bytes]]:
-    """Encode JSON record headers as Kafka headers."""
-
     return [
         (key, json.dumps(value, separators=(",", ":")).encode("utf-8"))
         for key, value in record.get("headers", {}).items()
@@ -296,8 +264,6 @@ def _encode_headers(record: StreamRecord) -> list[tuple[str, bytes]]:
 
 
 def _report_progress(config: ReplayConfig, published_count: int) -> None:
-    """Write lightweight progress messages for long replay runs."""
-
     if config.progress_interval == 0:
         return
     if published_count % config.progress_interval == 0:
@@ -305,20 +271,14 @@ def _report_progress(config: ReplayConfig, published_count: int) -> None:
 
 
 def _parse_timestamp(value: str) -> datetime:
-    """Parse a timestamp generated by the streaming transaction generator."""
-
     return datetime.fromisoformat(value)
 
 
 def _utc_now() -> str:
-    """Return a compact UTC timestamp for summary artifacts."""
-
     return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the command-line parser for the Kafka replay producer."""
-
     parser = argparse.ArgumentParser(
         description="Replay generated transaction events to Kafka for Flink."
     )
@@ -342,8 +302,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def config_from_args(args: argparse.Namespace) -> ReplayConfig:
-    """Convert parsed CLI args into a ReplayConfig."""
-
     return ReplayConfig(
         source_path=args.source,
         topic=args.topic,
@@ -361,8 +319,6 @@ def config_from_args(args: argparse.Namespace) -> ReplayConfig:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run the Kafka replay producer from the command line."""
-
     args = build_parser().parse_args(argv)
     summary = replay_stream(config_from_args(args))
     print(json.dumps(summary, indent=2))

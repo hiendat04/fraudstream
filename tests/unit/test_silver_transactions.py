@@ -1,5 +1,3 @@
-"""Unit tests for Silver transaction deduplication."""
-
 from __future__ import annotations
 
 import csv

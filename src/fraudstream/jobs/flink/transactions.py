@@ -50,8 +50,6 @@ BENCHMARK_PROFILES = {"none", "baseline", "chained", "optimized"}
 
 @dataclass(frozen=True)
 class StreamingFeatureConfig:
-    """Runtime settings for the Flink Kafka feature job."""
-
     bootstrap_servers: str = DEFAULT_BOOTSTRAP_SERVERS
     source_topic: str = DEFAULT_SOURCE_TOPIC
     group_id: str = DEFAULT_GROUP_ID
@@ -84,8 +82,6 @@ class StreamingFeatureConfig:
     merchant_alert_txn_count: int = 20
 
     def validate(self, *, require_connector_jar: bool = False) -> None:
-        """Raise when a runtime setting cannot produce a safe Flink job."""
-
         string_settings = {
             "bootstrap_servers": self.bootstrap_servers,
             "source_topic": self.source_topic,
@@ -152,8 +148,6 @@ class StreamingFeatureConfig:
             )
 
     def resolve_watermark_delay(self) -> "StreamingFeatureConfig":
-        """Load the measured source p95 when no programmatic value is present."""
-
         if self.watermark_delay_seconds is not None:
             return self
         profile = load_watermark_latency_profile(self.watermark_latency_profile)
@@ -164,8 +158,6 @@ class StreamingFeatureConfig:
         )
 
     def apply_benchmark_profile(self) -> "StreamingFeatureConfig":
-        """Apply a reproducible local benchmark profile."""
-
         if self.benchmark_profile not in BENCHMARK_PROFILES:
             raise ValueError(
                 f"benchmark_profile must be one of {sorted(BENCHMARK_PROFILES)}"
@@ -185,15 +177,11 @@ class StreamingFeatureConfig:
 
     @property
     def job_name(self) -> str:
-        """Return a UI-friendly job name."""
-
         if self.benchmark_profile == "none":
             return APP_NAME
         return f"{APP_NAME}-{self.benchmark_profile}"
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-serializable runtime configuration."""
-
         return {
             "app_name": self.job_name,
             "bootstrap_servers": self.bootstrap_servers,
@@ -242,22 +230,16 @@ class StreamingFeatureConfig:
 
 @dataclass(frozen=True)
 class ParseResult:
-    """Typed result of validating one Kafka JSON value."""
-
     event: dict[str, Any] | None
     error_codes: tuple[str, ...]
     raw_payload: str
 
     @property
     def is_valid(self) -> bool:
-        """Return whether the record can enter the feature pipeline."""
-
         return self.event is not None and not self.error_codes
 
 
 def parse_transaction_message(raw_payload: str) -> ParseResult:
-    """Validate and normalize one generated transaction envelope."""
-
     try:
         envelope = json.loads(raw_payload)
     except (json.JSONDecodeError, TypeError):
@@ -396,8 +378,6 @@ def parse_transaction_message(raw_payload: str) -> ParseResult:
 
 
 def build_invalid_record(result: ParseResult, observed_at: datetime | None = None) -> dict[str, Any]:
-    """Build an auditable invalid-event output from a failed parse result."""
-
     return {
         "error_codes": list(result.error_codes),
         "raw_payload": result.raw_payload,
@@ -406,8 +386,6 @@ def build_invalid_record(result: ParseResult, observed_at: datetime | None = Non
 
 
 def extract_event_timestamp_ms(raw_payload: str) -> int:
-    """Extract event time for the post-source watermark assigner."""
-
     try:
         envelope = json.loads(raw_payload)
         return _to_epoch_milliseconds(_parse_utc_timestamp(envelope["value"]["event_timestamp"]))
@@ -443,8 +421,6 @@ def event_business_fingerprint(event: dict[str, Any]) -> str:
 
 
 def create_feature_accumulator(entity_type: str) -> dict[str, Any]:
-    """Create an incremental accumulator for a customer or merchant window."""
-
     if entity_type not in {"customer", "merchant"}:
         raise ValueError("entity_type must be customer or merchant")
     return {
@@ -464,8 +440,6 @@ def add_event_to_accumulator(
     accumulator: dict[str, Any],
     event: dict[str, Any],
 ) -> dict[str, Any]:
-    """Increment one window accumulator with a normalized event."""
-
     amount_cents = int(event["amount_cents"])
     accumulator["txn_count"] += 1
     accumulator["amount_sum_cents"] += amount_cents
@@ -483,8 +457,6 @@ def add_event_to_accumulator(
 
 
 def merge_feature_accumulators(left: dict[str, Any], right: dict[str, Any]) -> dict[str, Any]:
-    """Merge partial accumulators produced by parallel window aggregation."""
-
     merged = create_feature_accumulator("customer")
     merged["txn_count"] = left["txn_count"] + right["txn_count"]
     merged["amount_sum_cents"] = left["amount_sum_cents"] + right["amount_sum_cents"]
@@ -511,8 +483,6 @@ def build_feature_record(
     is_correction: bool,
     emitted_at: datetime | None = None,
 ) -> dict[str, Any]:
-    """Materialize one deterministic feature record from a window accumulator."""
-
     txn_count = int(accumulator["txn_count"])
     amount_sum_cents = int(accumulator["amount_sum_cents"])
     feature_type = "customer_velocity_5m" if entity_type == "customer" else "merchant_activity_5m"
@@ -560,8 +530,6 @@ def build_alert_records(
     config: StreamingFeatureConfig,
     detected_at: datetime | None = None,
 ) -> list[dict[str, Any]]:
-    """Create deterministic velocity or burst alerts from one feature record."""
-
     alerts: list[dict[str, Any]] = []
     if feature["entity_type"] == "customer":
         if feature["txn_count"] >= config.customer_alert_txn_count:
@@ -608,8 +576,6 @@ def build_late_record(
     window_minutes: int,
     recorded_at: datetime | None = None,
 ) -> dict[str, Any]:
-    """Describe a valid event rejected after a window's cleanup horizon."""
-
     window_start_ms, window_end_ms = event_time_window(int(event["event_timestamp_ms"]), window_minutes)
     return {
         "late_event_id": (
@@ -640,8 +606,6 @@ def event_time_window(event_timestamp_ms: int, window_minutes: int) -> tuple[int
 
 
 def json_dumps(value: dict[str, Any]) -> str:
-    """Encode one deterministic compact Kafka JSON value."""
-
     return json.dumps(value, sort_keys=True, separators=(",", ":"))
 
 
@@ -669,8 +633,6 @@ def run_streaming_feature_job(config: StreamingFeatureConfig) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the streaming feature-job CLI parser."""
-
     parser = argparse.ArgumentParser(
         description="Consume transaction events with Flink and emit real-time features and alerts."
     )
@@ -719,8 +681,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def config_from_args(args: argparse.Namespace) -> StreamingFeatureConfig:
-    """Build a validated configuration from parsed CLI arguments."""
-
     config = StreamingFeatureConfig(
         bootstrap_servers=args.bootstrap_servers,
         source_topic=args.source_topic,
@@ -755,8 +715,6 @@ def config_from_args(args: argparse.Namespace) -> StreamingFeatureConfig:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run the Flink streaming feature job from the command line."""
-
     try:
         args = build_parser().parse_args(argv)
         config = config_from_args(args)

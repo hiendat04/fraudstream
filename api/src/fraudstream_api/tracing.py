@@ -24,8 +24,6 @@ def enable_tracing(
     endpoint: str | None,
     processor: SpanProcessor | None = None,
 ) -> TracerProvider | None:
-    """Trace every request, and every call the app makes to Redis or over HTTP."""
-
     if processor is None:
         if not endpoint:
             return None

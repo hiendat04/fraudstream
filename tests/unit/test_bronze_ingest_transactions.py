@@ -1,5 +1,3 @@
-"""Unit tests for Bronze transaction ingestion."""
-
 from __future__ import annotations
 
 import csv
@@ -137,8 +135,6 @@ class BronzeTransactionIngestionTest(TestCase):
 
 
     def test_append_of_v2_files_adds_evolved_columns_to_a_v1_table(self) -> None:
-        """A v1-only table gains the v2 columns when a later append brings v2 files."""
-
         with TemporaryDirectory() as tmp_dir:
             root_dir = Path(tmp_dir)
             source_dir, config = _two_schema_source(root_dir)

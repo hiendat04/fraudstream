@@ -1,8 +1,4 @@
-# Lets the pipeline's training step hand work to Kubeflow Trainer.
-#
-# Pipeline pods run as the pipeline-runner account, which ships with permission
-# to manage pods and workflows but knows nothing about Trainer. Without this the
-# training step fails at submit time with a permission error.
+# Lets the pipeline's training step, as pipeline-runner, start Kubeflow Trainer jobs.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -15,15 +11,12 @@ rules:
   - apiGroups: ["trainer.kubeflow.org"]
     resources: ["trainjobs/status"]
     verbs: ["get", "list", "watch"]
-  # The runtime we use is cluster-scoped, but the client always looks in the
-  # namespace first and only falls back when that lookup comes back "not
-  # found". Without read access here it comes back "forbidden" instead, and the
-  # client gives up rather than falling back.
+  # The client looks in the namespace before the cluster; "forbidden" here would stop it
+  # falling back to the cluster-scoped runtime.
   - apiGroups: ["trainer.kubeflow.org"]
     resources: ["trainingruntimes"]
     verbs: ["get", "list", "watch"]
-  # Kubeflow builds each TrainJob out of a JobSet, and the step reads it back to
-  # follow progress and find the worker pods whose logs it prints.
+  # The step follows each TrainJob's JobSet to find the worker pods and print their logs.
   - apiGroups: ["jobset.x-k8s.io"]
     resources: ["jobsets"]
     verbs: ["get", "list", "watch"]
@@ -31,8 +24,7 @@ rules:
     resources: ["jobs"]
     verbs: ["get", "list", "watch"]
 ---
-# Training runtimes are cluster-scoped, so reading them needs a cluster role
-# even though everything else here is confined to one namespace.
+# Training runtimes are cluster-scoped, so reading them needs a cluster role.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:

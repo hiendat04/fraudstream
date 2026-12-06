@@ -1,6 +1,6 @@
 """Build offline fraud feature tables from persisted core Gold facts.
 
-Run from the repo root. Credentials come from `. infra/vault/env.sh`. On the laptop:
+Run from the repo root. Credentials come from `. infra/vault/env.sh`. Locally:
 
     PYTHONPATH=src uv run --extra spark --extra storage python -m fraudstream.jobs.gold.offline_features --write-mode overwrite
 
@@ -68,8 +68,6 @@ DEVICE_RING_TABLE = "feat_device_ring"
 
 @dataclass(frozen=True)
 class OfflineFeatureConfig:
-    """Runtime settings for the persisted Gold-to-feature build."""
-
     gold_dir: Path = DEFAULT_GOLD_DIR
     master: str = DEFAULT_MASTER
     write_mode: str = DEFAULT_WRITE_MODE
@@ -83,30 +81,22 @@ class OfflineFeatureConfig:
     postgres_days: int = 0
 
     def validate(self) -> None:
-        """Raise when required core Gold inputs or runtime values are invalid."""
-
         if self.write_mode not in SUPPORTED_WRITE_MODES:
             allowed = ", ".join(sorted(SUPPORTED_WRITE_MODES))
             raise ValueError(f"write_mode must be one of: {allowed}")
 
     def gold_table_name(self, table_name: str) -> str:
-        """Return the Iceberg-catalog-qualified name of one core Gold or feature table."""
-
         return f"{self.iceberg.catalog_name}.gold.{table_name}"
 
 
 @dataclass(frozen=True)
 class OfflineFeatureTableResult:
-    """Materialization metrics for one offline feature table."""
-
     table_name: str
     iceberg_table: str
     row_count: int
     postgres_rows: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-serializable table result."""
-
         return {
             "table_name": self.table_name,
             "iceberg_table": self.iceberg_table,
@@ -117,8 +107,6 @@ class OfflineFeatureTableResult:
 
 @dataclass(frozen=True)
 class OfflineFeatureResult:
-    """Evidence summary for one offline feature build."""
-
     gold_dir: Path
     write_mode: str
     spark_version: str
@@ -129,8 +117,6 @@ class OfflineFeatureResult:
     spark_conf: dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-serializable feature-build summary."""
-
         return {
             "gold_dir": str(self.gold_dir),
             "write_mode": self.write_mode,
@@ -145,16 +131,12 @@ class OfflineFeatureResult:
 
 @dataclass(frozen=True)
 class OfflineFeatureFrames:
-    """Feature DataFrames created before materialization."""
-
     feat_customer_rolling: Any
     feat_customer_total_orders_90d: Any
     feat_merchant_risk_rolling: Any
 
 
 def build_offline_features(config: OfflineFeatureConfig) -> OfflineFeatureResult:
-    """Read validated core Gold facts and materialize offline feature tables."""
-
     from pyspark import StorageLevel
 
     config.validate()
@@ -232,8 +214,6 @@ def _build_spark_session(
     postgres: PostgresJdbcConfig | None = None,
     spark_conf: dict[str, str] | None = None,
 ) -> Any:
-    """Create the Spark session used by the offline feature job."""
-
     try:
         from pyspark.sql import SparkSession
     except ImportError as exc:
@@ -260,8 +240,6 @@ def _write_feature_tables(
     frames: OfflineFeatureFrames,
     config: OfflineFeatureConfig,
 ) -> list[OfflineFeatureTableResult]:
-    """Write each feature table to Iceberg and PostgreSQL and count its rows."""
-
     from pyspark import StorageLevel
 
     table_writes = (
@@ -329,16 +307,12 @@ def _write_device_ring_table(
 
 
 def _write_summary(result: OfflineFeatureResult, output_dir: Path) -> None:
-    """Write the feature-build evidence summary next to its tables."""
-
     output_dir.mkdir(parents=True, exist_ok=True)
     with (output_dir / SUMMARY_FILE_NAME).open("w", encoding="utf-8") as file:
         json.dump(result.to_dict(), file, indent=2)
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the command-line parser for offline feature materialization."""
-
     parser = argparse.ArgumentParser(
         description="Build offline feature tables from persisted core Gold facts."
     )
@@ -365,8 +339,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run the offline feature build from the command line."""
-
     args = build_parser().parse_args(argv)
     config = OfflineFeatureConfig(
         gold_dir=args.gold_dir,

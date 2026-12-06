@@ -1,5 +1,3 @@
-"""Tests for clearing the files a failed write left in an Iceberg table's folder."""
-
 from __future__ import annotations
 
 import importlib.util

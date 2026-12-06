@@ -80,8 +80,6 @@ def publish(
     platform_instance: str,
     pipeline_id: str | None = None,
 ) -> dict[str, Any]:
-    """Upsert the governance graph, of every pipeline or of one, and measured assertion results."""
-
     from datahub.ingestion.graph.client import DatahubClientConfig, DataHubGraph
     from datahub.configuration.common import GraphError
     from datahub.sdk import DataFlow, DataHubClient, DataJob, Dataset

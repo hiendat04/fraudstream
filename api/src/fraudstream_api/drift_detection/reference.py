@@ -10,8 +10,6 @@ from fraudstream_api.drift_detection.psi import bin_counts, bin_edges, psi, stat
 
 @dataclass(frozen=True)
 class FeatureReference:
-    """One input's bins, and the share of training rows that fell in each."""
-
     edges: np.ndarray
     proportions: np.ndarray
 
@@ -25,8 +23,6 @@ class FeatureDrift:
 
 @dataclass(frozen=True)
 class Reference:
-    """The training distribution of every model input, for one model version."""
-
     model_name: str
     model_version: str
     data_snapshot_id: str

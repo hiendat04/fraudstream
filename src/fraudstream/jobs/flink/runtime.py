@@ -60,16 +60,12 @@ MERCHANT_LATE_OUTPUT = OutputTag("late-merchant-window", Types.STRING())
 
 
 class EnvelopeTimestampAssigner(TimestampAssigner):
-    """Assign event time directly from the raw Kafka JSON envelope."""
-
     def extract_timestamp(self, value: str, record_timestamp: int) -> int:
         del record_timestamp
         return extract_event_timestamp_ms(value)
 
 
 class ParseTransactionFunction(ProcessFunction):
-    """Normalize valid transactions and side-output invalid source records."""
-
     def process_element(self, value: str, ctx: ProcessFunction.Context) -> Iterable[str]:
         del ctx
         result = parse_transaction_message(value)
@@ -81,8 +77,6 @@ class ParseTransactionFunction(ProcessFunction):
 
 
 class DeduplicateTransactionFunction(KeyedProcessFunction):
-    """Keep the first event ID and audit identical or conflicting replays."""
-
     def __init__(self, ttl_hours: int) -> None:
         self._ttl_milliseconds = ttl_hours * 60 * 60 * 1_000
         self._first_seen_state: Any = None
@@ -149,8 +143,6 @@ class DeduplicateTransactionFunction(KeyedProcessFunction):
 
 
 class FeatureAggregateFunction(AggregateFunction):
-    """Incrementally aggregate one five-minute customer or merchant window."""
-
     def __init__(self, entity_type: str) -> None:
         self._entity_type = entity_type
 
@@ -168,8 +160,6 @@ class FeatureAggregateFunction(AggregateFunction):
 
 
 class FeatureWindowFunction(ProcessWindowFunction):
-    """Attach entity and window identity to one incremental aggregate."""
-
     def __init__(self, entity_type: str) -> None:
         self._entity_type = entity_type
         self._emitted_descriptor = ValueStateDescriptor(
@@ -203,8 +193,6 @@ class FeatureWindowFunction(ProcessWindowFunction):
 
 
 class FeatureAlertFunction(FlatMapFunction):
-    """Emit zero or more deterministic alerts from one window feature."""
-
     def __init__(self, config: StreamingFeatureConfig) -> None:
         self._config = config
 
@@ -215,8 +203,6 @@ class FeatureAlertFunction(FlatMapFunction):
 
 
 class LateRecordFunction:
-    """Convert a window side output into the shared late-event contract."""
-
     def __init__(self, window_name: str, window_minutes: int) -> None:
         self._window_name = window_name
         self._window_minutes = window_minutes
@@ -232,8 +218,6 @@ class LateRecordFunction:
 
 
 def execute_streaming_feature_job(config: StreamingFeatureConfig) -> None:
-    """Execute the Kafka-to-Kafka Flink topology."""
-
     config = config.apply_benchmark_profile().resolve_watermark_delay()
     environment = build_streaming_feature_topology(config)
     environment.execute(config.job_name)

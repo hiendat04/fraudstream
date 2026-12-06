@@ -1,5 +1,3 @@
-"""Unit tests for the offline transaction generator."""
-
 from __future__ import annotations
 
 import csv
@@ -187,8 +185,6 @@ class OfflineTransactionGeneratorTest(TestCase):
             self.assertLess(after, before * 1.9)
 
     def test_config_validate_rejects_drift_start_date_outside_history(self):
-        """drift_start_date before start_date or at/after history end is rejected."""
-
         with TemporaryDirectory() as tmp_dir:
             base_kwargs = dict(
                 random_seed=1,

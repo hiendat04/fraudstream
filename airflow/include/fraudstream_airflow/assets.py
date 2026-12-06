@@ -1,5 +1,3 @@
-"""Validated Airflow assets connecting FraudStream batch DAGs."""
-
 from airflow.sdk import Asset
 
 

@@ -12,7 +12,7 @@ x-airflow-cloud: &airflow-cloud
 
 services:
   kafka:
-    # 9093 stays on loopback, for the laptop's SSH tunnel.
+    # 9093 stays on loopback, for the local machine's SSH tunnel.
     ports: !override
       - "127.0.0.1:9093:9093"
       - "${FRAUDSTREAM_VM_IP:?}:29092:29092"

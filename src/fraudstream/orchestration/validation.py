@@ -1,5 +1,3 @@
-"""Small, scheduler-independent quality gates for FraudStream pipelines."""
-
 from __future__ import annotations
 
 import json
@@ -18,21 +16,15 @@ from fraudstream.jobs.warehouse import WarehouseConfig
 
 
 class PipelineValidationError(ValueError):
-    """Raised when an orchestration quality gate rejects an artifact."""
+    pass
 
 
 def validate_source_manifest(
     source_dir: str | Path,
     warehouse: WarehouseConfig | None = None,
 ) -> dict[str, int]:
-    """Verify the generated source manifest, files, and row-count evidence.
-
-    `files` entries are MinIO URIs (`s3a://...`, or `file://...` in tests) --
-    the generator writes the raw CSV partitions there now. `warehouse`
-    defaults to `WarehouseConfig.from_env()` since this runs as an Airflow
-    `PythonOperator` callable (arguments come from `op_kwargs`, not CLI
-    parsing) inside a container that already has
-    `MINIO_ENDPOINT`/`MINIO_ACCESS_KEY`/`MINIO_SECRET_KEY` set.
+    """`files` are MinIO URIs (`file://` in tests). This runs as an Airflow callable, so
+    `warehouse` defaults to the environment.
     """
 
     warehouse = warehouse or WarehouseConfig.from_env()
@@ -77,8 +69,6 @@ def validate_source_manifest(
 
 
 def validate_bronze_report(report_path: str | Path) -> dict[str, int]:
-    """Reject a Bronze reconciliation report unless every core count agrees."""
-
     report = _load_json(Path(report_path))
     if report.get("passed") is not True:
         raise PipelineValidationError("Bronze reconciliation report did not pass")
@@ -105,8 +95,6 @@ def validate_silver_summary(
     summary_path: str | Path,
     quality_report_path: str | Path,
 ) -> dict[str, int]:
-    """Check Silver row accounting and the presence of quality evidence."""
-
     summary = _load_json(Path(summary_path))
     quality_report = _load_json(Path(quality_report_path))
     input_rows = _required_int(summary, "input_row_count")
@@ -143,8 +131,6 @@ def validate_core_gold_summary(
     *,
     expected_scope: str = "core",
 ) -> dict[str, int]:
-    """Verify required core Gold tables and their transaction grain."""
-
     gold_path = Path(gold_dir)
     summary = _load_json(gold_path / GOLD_SUMMARY_FILE_NAME)
     silver_summary = _load_json(Path(silver_summary_path))
@@ -175,8 +161,6 @@ def validate_core_gold_summary(
 
 
 def validate_offline_feature_summary(gold_dir: str | Path) -> dict[str, int]:
-    """Verify every feature table was written from all validated Gold transactions."""
-
     gold_path = Path(gold_dir)
     feature_summary = _load_json(gold_path / FEATURE_SUMMARY_FILE_NAME)
     gold_summary = _load_json(gold_path / GOLD_SUMMARY_FILE_NAME)
@@ -197,14 +181,10 @@ def validate_offline_feature_summary(gold_dir: str | Path) -> dict[str, int]:
 
 
 def silver_summary_path(silver_dir: str | Path) -> Path:
-    """Return the conventional Silver summary path."""
-
     return Path(silver_dir) / SILVER_SUMMARY_FILE_NAME
 
 
 def gold_summary_path(gold_dir: str | Path) -> Path:
-    """Return the conventional Gold summary path."""
-
     return Path(gold_dir) / GOLD_SUMMARY_FILE_NAME
 
 
@@ -247,8 +227,6 @@ EXPECTED_FEATURE_VIEWS = (
 
 
 def validate_feature_store_materialization(summary_path: str | Path) -> dict[str, int]:
-    """Check that every feature view materialized and each spot-checked view answers a read."""
-
     summary = _load_json(Path(summary_path))
     views = summary.get("feature_views") or []
     materialized = {view["name"] for view in views if view.get("watermark_after")}

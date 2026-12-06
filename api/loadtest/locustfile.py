@@ -22,8 +22,6 @@ SLA = {"p95_ms": 500, "p99_ms": 1000, "failure_ratio": 0.01}
 
 
 class InferenceUser(HttpUser):
-    """One client scoring one payment a second through the gateway."""
-
     host = "https://inference.fraudstream.localhost"
     wait_time = constant_throughput(1)
 

@@ -1,6 +1,6 @@
 """Build Gold transaction tables from Silver transaction Parquet.
 
-Run from the repo root. Credentials come from `. infra/vault/env.sh`. On the laptop:
+Run from the repo root. Credentials come from `. infra/vault/env.sh`. Locally:
 
     PYTHONPATH=src uv run --extra spark --extra storage python -m fraudstream.jobs.gold.transactions --write-mode overwrite --core-only
 
@@ -109,9 +109,7 @@ QUALITY_ISSUE_DEFINITIONS = (
     ("missing_evolved_value", "warning", "silver", "A schema-evolved field is missing on a row where it is expected."),
 )
 
-# Documented Gold column contract for each table -- the projection used before
-# every Parquet write and the column list used for the matching PostgreSQL
-# JDBC write, so both destinations always agree on schema.
+# Each table's columns, used for both the Iceberg and the PostgreSQL write, so the two agree.
 GOLD_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "dim_date": (
         "date_key",
@@ -417,8 +415,6 @@ GOLD_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
 
 @dataclass(frozen=True)
 class GoldTransactionsConfig:
-    """Runtime settings for the Gold transaction build."""
-
     output_dir: Path = DEFAULT_OUTPUT_DIR
     master: str = DEFAULT_MASTER
     write_mode: str = DEFAULT_WRITE_MODE
@@ -434,8 +430,6 @@ class GoldTransactionsConfig:
     from_date: str | None = None
 
     def validate(self) -> None:
-        """Raise when the Gold build cannot run with this config."""
-
         if self.write_mode not in SUPPORTED_WRITE_MODES:
             allowed = ", ".join(sorted(SUPPORTED_WRITE_MODES))
             raise ValueError(f"write_mode must be one of: {allowed}")
@@ -444,28 +438,20 @@ class GoldTransactionsConfig:
 
     @property
     def silver_table(self) -> str:
-        """Return the Iceberg-catalog-qualified name of the Silver transactions table."""
-
         return f"{self.iceberg.catalog_name}.silver.stg_transactions"
 
     def gold_table_name(self, table_name: str) -> str:
-        """Return the Iceberg-catalog-qualified name of one Gold table."""
-
         return f"{self.iceberg.catalog_name}.gold.{table_name}"
 
 
 @dataclass(frozen=True)
 class GoldTableResult:
-    """Row count for one Gold output table."""
-
     table_name: str
     iceberg_table: str
     row_count: int
     postgres_rows: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-serializable table result."""
-
         return {
             "table_name": self.table_name,
             "iceberg_table": self.iceberg_table,
@@ -476,8 +462,6 @@ class GoldTableResult:
 
 @dataclass(frozen=True)
 class GoldTransactionsResult:
-    """Summary of one Gold transaction build."""
-
     silver_table: str
     output_dir: Path
     write_mode: str
@@ -492,16 +476,12 @@ class GoldTransactionsResult:
 
     @property
     def fact_transaction_count(self) -> int:
-        """Return the row count for the transaction fact table."""
-
         for table in self.table_results:
             if table.table_name == "fact_transactions":
                 return table.row_count
         return 0
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-serializable job summary."""
-
         return {
             "silver_table": self.silver_table,
             "output_dir": str(self.output_dir),
@@ -520,8 +500,6 @@ class GoldTransactionsResult:
 
 @dataclass(frozen=True)
 class GoldBuildFrames:
-    """DataFrames produced by the Gold build before writing."""
-
     dim_date: Any
     dim_city: Any
     dim_channel: Any
@@ -543,8 +521,6 @@ class GoldBuildFrames:
 
 
 def build_gold_transactions(config: GoldTransactionsConfig) -> GoldTransactionsResult:
-    """Build core Gold tables and, when requested, offline feature tables."""
-
     from pyspark import StorageLevel
 
     config.validate()
@@ -614,8 +590,6 @@ def _build_spark_session(
     postgres: PostgresJdbcConfig | None = None,
     spark_conf: dict[str, str] | None = None,
 ) -> Any:
-    """Create a Spark session for Gold processing."""
-
     try:
         from pyspark.sql import SparkSession
     except ImportError as exc:
@@ -639,8 +613,6 @@ def _build_spark_session(
 
 
 def _prepare_silver_dataframe(silver_dataframe: Any) -> Any:
-    """Add shared Gold helper columns to the Silver transaction DataFrame."""
-
     from pyspark.sql import functions as spark_functions
 
     return (
@@ -664,8 +636,6 @@ def _build_gold_frames(
     *,
     include_features: bool = True,
 ) -> GoldBuildFrames:
-    """Create core Gold frames and optionally the offline feature frames."""
-
     dim_date = _build_dim_date(silver_dataframe)
     dim_city = _build_dim_city(silver_dataframe, processed_at)
     dim_channel = _build_dim_channel(silver_dataframe, processed_at)
@@ -730,8 +700,6 @@ def _build_gold_frames(
 
 
 def _build_dim_date(silver_dataframe: Any) -> Any:
-    """Build the calendar date dimension."""
-
     from pyspark.sql import functions as spark_functions
 
     return (
@@ -754,8 +722,6 @@ def _build_dim_date(silver_dataframe: Any) -> Any:
 
 
 def _build_dim_city(silver_dataframe: Any, processed_at: datetime) -> Any:
-    """Build the city lookup dimension."""
-
     from pyspark.sql import functions as spark_functions
     from pyspark.sql import Window
 
@@ -773,8 +739,6 @@ def _build_dim_city(silver_dataframe: Any, processed_at: datetime) -> Any:
 
 
 def _build_dim_channel(silver_dataframe: Any, processed_at: datetime) -> Any:
-    """Build the channel lookup dimension."""
-
     from pyspark.sql import functions as spark_functions
     from pyspark.sql import Window
 
@@ -808,8 +772,6 @@ def _build_dim_channel(silver_dataframe: Any, processed_at: datetime) -> Any:
 
 
 def _build_dim_quality_issue(spark: Any, processed_at: datetime) -> Any:
-    """Build the quality issue lookup dimension."""
-
     from pyspark.sql import functions as spark_functions
 
     return (
@@ -822,8 +784,6 @@ def _build_dim_quality_issue(spark: Any, processed_at: datetime) -> Any:
     )
 
 def _build_dim_merchant_category(silver_dataframe: Any, processed_at: datetime) -> Any:
-    """Build the merchant category lookup dimension."""
-
     from pyspark.sql import functions as spark_functions
     from pyspark.sql import Window
 
@@ -859,8 +819,6 @@ def _build_dim_merchant_category(silver_dataframe: Any, processed_at: datetime) 
 
 
 def _build_dim_customer(silver_dataframe: Any, dim_city: Any, processed_at: datetime) -> Any:
-    """Build the SCD2 customer dimension."""
-
     from pyspark.sql import functions as spark_functions
     from pyspark.sql import Window
 
@@ -898,8 +856,6 @@ def _build_dim_customer(silver_dataframe: Any, dim_city: Any, processed_at: date
 
 
 def _build_dim_account(silver_dataframe: Any, dim_customer: Any, processed_at: datetime) -> Any:
-    """Build the SCD2 account dimension."""
-
     from pyspark.sql import functions as spark_functions
     from pyspark.sql import Window
 
@@ -936,8 +892,6 @@ def _build_dim_merchant(
     dim_merchant_category: Any,
     processed_at: datetime,
 ) -> Any:
-    """Build the SCD2 merchant dimension."""
-
     from pyspark.sql import functions as spark_functions
     from pyspark.sql import Window
 
@@ -992,8 +946,6 @@ def _build_fact_transactions(
     dim_merchant_category: Any,
     processed_at: datetime,
 ) -> Any:
-    """Build the canonical transaction fact table."""
-
     from pyspark.sql import functions as spark_functions
 
     return (
@@ -1009,8 +961,6 @@ def _build_fact_transactions(
 
 
 def _build_fact_transaction_quality_issue(fact_transactions: Any) -> Any:
-    """Build the factless quality issue bridge."""
-
     from pyspark.sql import functions as spark_functions
 
     return (
@@ -1026,8 +976,6 @@ def _build_fact_transaction_quality_issue(fact_transactions: Any) -> Any:
 
 
 def _build_fact_customer_daily(fact_transactions: Any) -> Any:
-    """Build daily customer aggregate facts."""
-
     from pyspark.sql import functions as spark_functions
 
     return (
@@ -1065,8 +1013,6 @@ def _build_fact_customer_daily(fact_transactions: Any) -> Any:
 
 
 def _build_fact_account_daily(fact_transactions: Any) -> Any:
-    """Build daily account aggregate facts."""
-
     from pyspark.sql import functions as spark_functions
     from pyspark.sql import Window
 
@@ -1112,8 +1058,6 @@ def _build_fact_account_daily(fact_transactions: Any) -> Any:
 
 
 def _build_fact_merchant_daily(fact_transactions: Any) -> Any:
-    """Build daily merchant aggregate facts."""
-
     from pyspark.sql import functions as spark_functions
     from pyspark.sql import Window
 
@@ -1160,8 +1104,6 @@ def _build_fact_merchant_daily(fact_transactions: Any) -> Any:
 
 
 def _build_fact_city_category_daily(fact_transactions: Any) -> Any:
-    """Build daily city and merchant category aggregate facts."""
-
     from pyspark.sql import functions as spark_functions
 
     daily = (
@@ -1190,8 +1132,6 @@ def _build_fact_city_category_daily(fact_transactions: Any) -> Any:
 
 
 def _build_fact_device_ip_daily(silver_dataframe: Any, fact_transactions: Any) -> Any:
-    """Build daily shared device and IP aggregate facts."""
-
     from pyspark.sql import functions as spark_functions
 
     fact_keys = fact_transactions.select(
@@ -1241,8 +1181,6 @@ def _build_fact_device_ip_daily(silver_dataframe: Any, fact_transactions: Any) -
 
 
 def _build_feat_customer_rolling(fact_customer_daily: Any, processed_at: datetime) -> Any:
-    """Build rolling 7-day and 30-day customer features."""
-
     from pyspark.sql import functions as spark_functions
     from pyspark.sql import Window
 
@@ -1280,8 +1218,6 @@ def _build_feat_customer_rolling(fact_customer_daily: Any, processed_at: datetim
 
 
 def _build_feat_customer_total_orders_90d(fact_customer_daily: Any, processed_at: datetime) -> Any:
-    """Build the example 90-day customer order-count feature table."""
-
     from pyspark.sql import functions as spark_functions
     from pyspark.sql import Window
 
@@ -1472,8 +1408,6 @@ def _build_feat_merchant_risk_rolling(
     merchant_category_rolling: Any,
     processed_at: datetime,
 ) -> Any:
-    """Build merchant burst, historical risk, and category comparison features."""
-
     from pyspark.sql import functions as spark_functions
     from pyspark.sql import Window
 
@@ -1559,8 +1493,6 @@ def _build_feat_merchant_risk_rolling(
 
 
 def _most_common_value(dataframe: Any, group_column: str, value_column: str, output_column: str) -> Any:
-    """Return the most common non-null value per group."""
-
     from pyspark.sql import functions as spark_functions
     from pyspark.sql import Window
 
@@ -1579,8 +1511,6 @@ def _most_common_value(dataframe: Any, group_column: str, value_column: str, out
 
 
 def _count_when(condition: Any) -> Any:
-    """Count rows matching a Spark boolean condition."""
-
     from pyspark.sql import functions as spark_functions
 
     return spark_functions.sum(
@@ -1589,8 +1519,6 @@ def _count_when(condition: Any) -> Any:
 
 
 def _safe_rate(numerator_column: str, denominator_column: str) -> Any:
-    """Return a Spark expression for a safe double ratio."""
-
     from pyspark.sql import functions as spark_functions
 
     return spark_functions.when(
@@ -1600,8 +1528,6 @@ def _safe_rate(numerator_column: str, denominator_column: str) -> Any:
 
 
 def _safe_decimal_average(amount_column: str, count_column: str) -> Any:
-    """Return a decimal average from amount and count columns."""
-
     from pyspark.sql import functions as spark_functions
 
     return spark_functions.when(
@@ -1611,8 +1537,6 @@ def _safe_decimal_average(amount_column: str, count_column: str) -> Any:
 
 
 def _nullable_ratio(numerator_column: str, denominator_column: str) -> Any:
-    """Return a double ratio or null when its comparison baseline is unavailable."""
-
     from pyspark.sql import functions as spark_functions
 
     return spark_functions.when(
@@ -1623,8 +1547,6 @@ def _nullable_ratio(numerator_column: str, denominator_column: str) -> Any:
 
 
 def _write_gold_tables(frames: GoldBuildFrames, config: GoldTransactionsConfig) -> list[GoldTableResult]:
-    """Write core Gold tables and optional feature tables."""
-
     table_writes = [
         ("dim_date", frames.dim_date, ()),
         ("dim_city", frames.dim_city, ()),
@@ -1667,9 +1589,7 @@ def _write_gold_tables(frames: GoldBuildFrames, config: GoldTransactionsConfig) 
         write_iceberg_table(selected_dataframe, iceberg_table, partition_columns, config.write_mode)
         postgres_rows = None
         if config.write_to_postgres:
-            # The cascade truncate above already cleared every gold table together
-            # (foreign keys span dims -> facts -> daily aggregates -> features), so
-            # each table is appended here in that same dependency-respecting order.
+            # Parents first: foreign keys run dims -> facts -> daily aggregates -> features.
             postgres_rows = write_postgres_copy(
                 _postgres_rows(spark, config, table_name, selected_dataframe), f"gold.{table_name}", config.postgres, mode="append"
             )
@@ -1690,15 +1610,11 @@ def _postgres_rows(spark: Any, config: GoldTransactionsConfig, table_name: str, 
 
 
 def windowed_to_facts(spark: Any, gold_table_name: Any, table_name: str, days: int) -> Any:
-    """A fact-keyed table's rows whose transaction is in the windowed fact_transactions."""
-
     facts = postgres_window(spark.table(gold_table_name("fact_transactions")), "event_date", days)
     return spark.table(gold_table_name(table_name)).join(facts.select("transaction_id"), "transaction_id", "left_semi")
 
 
 def _select_gold_columns(dataframe: Any, table_name: str) -> Any:
-    """Select documented Gold columns and fail if any are missing."""
-
     columns = GOLD_TABLE_COLUMNS[table_name]
     missing_columns = [column for column in columns if column not in dataframe.columns]
     if missing_columns:
@@ -1708,16 +1624,12 @@ def _select_gold_columns(dataframe: Any, table_name: str) -> Any:
 
 
 def _write_summary(result: GoldTransactionsResult, output_dir: Path) -> None:
-    """Write the Gold build summary JSON."""
-
     output_dir.mkdir(parents=True, exist_ok=True)
     with (output_dir / SUMMARY_FILE_NAME).open("w", encoding="utf-8") as file:
         json.dump(result.to_dict(), file, indent=2)
 
 
 def _parse_datetime(raw_value: str) -> datetime:
-    """Parse an ISO timestamp for deterministic local runs."""
-
     value = raw_value.replace("Z", "+00:00")
     parsed_value = datetime.fromisoformat(value)
     if parsed_value.tzinfo is None:
@@ -1726,16 +1638,12 @@ def _parse_datetime(raw_value: str) -> datetime:
 
 
 def _to_utc_string(value: datetime) -> str:
-    """Format a datetime as a stable UTC ISO string."""
-
     if value.tzinfo is None:
         value = value.replace(tzinfo=UTC)
     return value.astimezone(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the command-line parser for Gold transactions."""
-
     parser = argparse.ArgumentParser(description="Build Gold transaction Parquet tables from Silver.")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--master", default=DEFAULT_MASTER)
@@ -1761,8 +1669,6 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 def main(argv: list[str] | None = None) -> int:
-    """Run the Gold transaction build from the command line."""
-
     args = build_parser().parse_args(argv)
     config = GoldTransactionsConfig(
         output_dir=args.output_dir,

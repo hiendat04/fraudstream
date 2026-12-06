@@ -63,7 +63,6 @@ class PredictorTest(unittest.TestCase):
     def scores(self, instances: list[dict]) -> list[float]:
         return self.predictor.predict({"instances": instances})["predictions"]
 
-    # ------------------------------------------------------------------
 
     def test_it_returns_probabilities_not_labels(self):
         """A probability says how likely fraud is. A label only says yes or no.

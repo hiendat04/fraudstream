@@ -1,17 +1,7 @@
-"""Push Flink's 5-minute window features into the Feast offline and online stores.
+"""Push Flink's 5-minute window features to Redis through Feast and to Iceberg with Spark.
 
-This is a deployment job, not a pipeline step: it runs continuously beside the
-Flink job, consuming the two derived feature topics and handing each
-micro-batch to both stores. Feast's Spark offline store can only write
-parquet/csv/json/avro batch sources, never Iceberg (see
-`fraudstream_feast.spark`), so each flush is two writes rather than one Feast
-call: `store.push(..., to=PushMode.ONLINE)` for Redis, and a direct Spark
-`writeTo(...).append()` for the Iceberg landing table. Both write sites live
-together in `flush_batch`.
-
-Records are batched rather than pushed individually because the offline half
-of a flush is an Iceberg commit: one commit per record would produce a data
-file per record and make the table unreadable in short order.
+It runs continuously beside the Flink job. Records are batched because each flush
+is an Iceberg commit: one per record would leave a file per record.
 
 Run from the repo root, with Kafka and the Flink job up. Credentials come from `. infra/vault/env.sh`.
 
@@ -55,8 +45,6 @@ PUSH_SOURCE_COLUMNS: dict[str, tuple[str, ...]] = {
 
 @dataclass(frozen=True)
 class PushSettings:
-    """Runtime settings for the stream-push deployment job."""
-
     repo_path: str = "feature_store/feature_repo"
     bootstrap_servers: str = "localhost:9093"
     consumer_group: str = "fraudstream-feast-stream-push"
@@ -70,8 +58,6 @@ class PushSettings:
 
     @classmethod
     def from_env(cls) -> "PushSettings":
-        """Build settings from the environment the containers already set."""
-
         return cls(
             repo_path=os.environ.get("FEAST_REPO_PATH", cls.repo_path),
             bootstrap_servers=os.environ.get(
@@ -85,14 +71,10 @@ class PushSettings:
 
 
 def _parse_timestamp(value: str) -> datetime:
-    """Parse one of Flink's UTC timestamp strings into an aware datetime."""
-
     return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
 
 
 def _shared_feature_fields(payload: dict[str, Any]) -> dict[str, Any]:
-    """Return the feature fields both entity types share."""
-
     return {
         "event_timestamp": _parse_timestamp(payload["window_end"]),
         "created": _parse_timestamp(payload["emitted_at"]),
@@ -106,8 +88,6 @@ def _shared_feature_fields(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def customer_feature_row(payload: dict[str, Any]) -> dict[str, Any]:
-    """Map one customer feature payload to a landing-table row."""
-
     row = {
         "customer_id": payload["customer_id"],
         **_shared_feature_fields(payload),
@@ -118,8 +98,6 @@ def customer_feature_row(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def merchant_feature_row(payload: dict[str, Any]) -> dict[str, Any]:
-    """Map one merchant feature payload to a landing-table row."""
-
     row = {
         "merchant_id": payload["merchant_id"],
         **_shared_feature_fields(payload),
@@ -138,13 +116,8 @@ def flush_batch(
     table: str,
     columns: tuple[str, ...],
 ) -> int:
-    """Write one accumulated batch to Redis via Feast and to Iceberg via a direct Spark append.
-
-    Feast's Spark offline store can only write parquet/csv/json/avro batch
-    sources, so it cannot commit to an Iceberg table (see
-    `fraudstream_feast.spark`). The online half of the push therefore still
-    goes through Feast; the offline half is a plain Spark append against the
-    same landing table Feast reads from for historical retrieval.
+    """Write one batch to Redis through Feast and to Iceberg with a plain Spark append:
+    Feast's Spark offline store can't commit to Iceberg.
     """
 
     if not rows:
@@ -154,15 +127,10 @@ def flush_batch(
 
     frame = pd.DataFrame(rows, columns=list(columns))
 
-    # Online store (Redis): written through Feast's push path.
     store.push(push_source_name, frame, to=PushMode.ONLINE)
 
-    # Offline store (Iceberg landing table): written directly with Spark,
-    # since Feast cannot write Iceberg itself. The DataFrame is built against
-    # the table's own schema rather than one inferred from these Python
-    # values -- an all-None column (e.g. a merchant batch with no
-    # merchant_category set) would otherwise infer as NullType, which
-    # Iceberg cannot bind to the table's declared STRING column.
+    # Built against the table's own schema: an all-None column would infer as NullType,
+    # which Iceberg can't bind to a STRING column.
     ordered_rows = [tuple(row[column] for column in columns) for row in rows]
     table_schema = spark.table(table).schema
     spark.createDataFrame(ordered_rows, schema=table_schema).writeTo(table).append()
@@ -177,12 +145,7 @@ TOPIC_HANDLERS: dict[str, tuple[str, Callable[[dict[str, Any]], dict[str, Any]]]
 
 
 def _ensure_landing_tables(spark: Any, settings: PushSettings) -> dict[str, str]:
-    """Create the Iceberg landing tables before the first append.
-
-    Our own Spark append targets these tables on every flush, so they must
-    exist before the first batch is written rather than being created
-    lazily by the write itself.
-    """
+    """The Spark append needs the landing tables to exist before the first batch."""
 
     from fraudstream_feast.spark import create_push_target_tables
 
@@ -194,15 +157,11 @@ def _ensure_landing_tables(spark: Any, settings: PushSettings) -> dict[str, str]
 
 
 def run_stream_push(settings: PushSettings, *, max_batches: int | None = None) -> dict[str, int]:
-    """Consume the Flink feature topics and push each micro-batch to Feast and Spark."""
-
     from confluent_kafka import Consumer
 
     from fraudstream_feast.spark import build_spark_session, configs_from_env
 
-    # One Spark session for the whole job: built once here for both the
-    # landing-table bootstrap and every batch append, stopped only on
-    # shutdown. A session per batch would be catastrophically slow.
+    # One Spark session for the whole job; one per batch would be far too slow.
     warehouse, iceberg, postgres = configs_from_env()
     spark = build_spark_session(
         warehouse=warehouse,
@@ -259,11 +218,7 @@ def run_stream_push(settings: PushSettings, *, max_batches: int | None = None) -
             return flushed
 
         last_flush = time.monotonic()
-        # Kafka stores no offset until a message is consumed, and committing
-        # with none stored raises _NO_OFFSET. An idle flush tick -- the timer
-        # firing while the stream is quiet -- would otherwise kill the job the
-        # moment it catches up, so commits are gated on having consumed
-        # something since the last one.
+        # Committing with no stored offset raises _NO_OFFSET, so an idle flush tick commits nothing.
         consumed_since_commit = False
         try:
             while running:
@@ -283,11 +238,8 @@ def run_stream_push(settings: PushSettings, *, max_batches: int | None = None) -
                 if not (due or full):
                     continue
 
-                # Delivery is at-least-once: the landing tables are
-                # append-only, so a failure partway through _flush_pending()
-                # (one push source written, the next raising) leaves the
-                # offsets uncommitted and replays the whole batch on
-                # restart, re-appending the rows already written.
+                # At-least-once: a failure partway leaves the offsets uncommitted, so the
+                # whole batch is appended again on restart.
                 flushed = _flush_pending()
                 if consumed_since_commit:
                     consumer.commit(asynchronous=False)
@@ -310,8 +262,6 @@ def run_stream_push(settings: PushSettings, *, max_batches: int | None = None) -
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run the stream-push deployment job from the command line."""
-
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo-path", default=None, help="Feast repo directory. Defaults to $FEAST_REPO_PATH.")

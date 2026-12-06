@@ -1,5 +1,3 @@
-"""Unit tests for the watermark handling in the materialization job."""
-
 from __future__ import annotations
 
 import unittest

@@ -108,8 +108,6 @@ def score_reported(text: str, prediction: dict) -> bool:
 
 
 def stored_values(body: dict) -> list[float]:
-    """Every numeric feature value the context API returned, in all views."""
-
     return [
         value
         for view in body["views"].values()

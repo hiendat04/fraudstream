@@ -1,5 +1,3 @@
-"""Tests for the compact offline and streaming data-quality report."""
-
 from __future__ import annotations
 
 import json

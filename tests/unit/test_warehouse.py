@@ -1,5 +1,3 @@
-"""Unit tests for the shared MinIO/Iceberg/PostgreSQL warehouse helpers."""
-
 from __future__ import annotations
 
 import importlib.util

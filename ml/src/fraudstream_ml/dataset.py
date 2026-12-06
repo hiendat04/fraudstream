@@ -53,8 +53,6 @@ BATCH_FEATURE_REFS: tuple[str, ...] = tuple(
 
 
 def _timestamp_literal(value: str | datetime) -> str:
-    """Normalize a window bound into a Spark SQL timestamp literal."""
-
     parsed = value if isinstance(value, datetime) else datetime.fromisoformat(value)
     return parsed.strftime("%Y-%m-%d %H:%M:%S")
 
@@ -110,8 +108,6 @@ def load_training_frame(
     labels: bool = True,
     sample_percent: int = 100,
 ) -> Any:
-    """Retrieve point-in-time-correct features for every transaction in the window."""
-
     from feast import FeatureStore
 
     store = FeatureStore(repo_path=repo_path)
@@ -123,8 +119,6 @@ def load_training_frame(
 
 
 def coverage_report(frame: Any) -> dict[str, float]:
-    """Return the share of rows that joined to each batch feature view."""
-
     report: dict[str, float] = {}
     for view, features in BATCH_FEATURE_VIEWS.items():
         columns = [name for name in features if name in frame.columns]

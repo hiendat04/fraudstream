@@ -80,8 +80,6 @@ def write_snapshot(spark: Any, frame: Any, table: str = TRAINING_TABLE) -> int:
 
 
 def current_snapshot_id(spark: Any, table: str = TRAINING_TABLE) -> int:
-    """Return the snapshot the table is currently on."""
-
     row = spark.sql(
         f"SELECT snapshot_id FROM {table}.snapshots ORDER BY committed_at DESC LIMIT 1"
     ).first()
@@ -91,14 +89,10 @@ def current_snapshot_id(spark: Any, table: str = TRAINING_TABLE) -> int:
 
 
 def read_at_snapshot(spark: Any, snapshot_id: int, table: str = TRAINING_TABLE) -> Any:
-    """Read the table as it was at one snapshot."""
-
     return spark.read.option("versionAsOf", snapshot_id).table(table)
 
 
 def added_records(spark: Any, table: str, snapshot_id: int) -> int:
-    """Return how many rows one commit wrote."""
-
     row = spark.sql(
         f"SELECT summary['added-records'] AS added FROM {table}.snapshots "
         f"WHERE snapshot_id = {snapshot_id}"
@@ -107,8 +101,6 @@ def added_records(spark: Any, table: str, snapshot_id: int) -> int:
 
 
 def snapshot_history(spark: Any, table: str = TRAINING_TABLE) -> list[dict[str, Any]]:
-    """Return every commit in order, with how many rows it added and the new total."""
-
     rows = spark.sql(
         f"""
         SELECT snapshot_id, committed_at,

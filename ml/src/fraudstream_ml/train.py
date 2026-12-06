@@ -68,8 +68,6 @@ def train_xgboost(
     early_stopping_rounds: int = 50,
     random_state: int = 42,
 ) -> XGBClassifier:
-    """Fit a gradient-boosted classifier, early-stopping on the validation split."""
-
     settings = {**BASE_PARAMS, **(params or {})}
     model = XGBClassifier(
         **settings,
@@ -93,8 +91,6 @@ def train_baseline(
     *,
     random_state: int = 42,
 ) -> object:
-    """Fit the logistic-regression baseline the tree model has to beat."""
-
     return Pipeline(
         [
             ("impute", SimpleImputer(strategy="median")),
@@ -120,8 +116,6 @@ def tune_xgboost(
     early_stopping_rounds: int = 50,
     random_state: int = 42,
 ) -> tuple[XGBClassifier, Any]:
-    """Fit every grid config and return the best model by validation PR-AUC, plus the full table."""
-
     models: list[XGBClassifier] = []
     rows: list[dict[str, Any]] = []
     for config in grid:
@@ -156,8 +150,6 @@ def tune_xgboost(
 
 
 def select_threshold(labels: Any, scores: Any) -> float:
-    """Return the probability cut-off that maximizes F1 on the given scores."""
-
     precision, recall, thresholds = precision_recall_curve(labels, scores)
     if len(thresholds) ==   0:
         return 0.5
@@ -212,6 +204,4 @@ def save_bundle(
 
 
 def load_bundle(path: str | Path) -> dict[str, Any]:
-    """Load a saved model bundle."""
-
     return joblib.load(Path(path))

@@ -1,6 +1,6 @@
 """Load the generator's raw training-label CSV into `gold.transaction_labels`.
 
-Run from the repo root. Credentials come from `. infra/vault/env.sh`. On the laptop:
+Run from the repo root. Credentials come from `. infra/vault/env.sh`. Locally:
 
     PYTHONPATH=src uv run --extra spark --extra storage python -m fraudstream.jobs.gold.transaction_labels --write-mode overwrite
 
@@ -56,8 +56,6 @@ TABLE_NAME = "transaction_labels"
 
 
 def _label_schema() -> Any:
-    """Return the explicit schema for the generator's raw label CSV."""
-
     from pyspark.sql.types import IntegerType, StringType, StructField, StructType, TimestampType
 
     return StructType(
@@ -71,8 +69,6 @@ def _label_schema() -> Any:
 
 @dataclass(frozen=True)
 class TransactionLabelsConfig:
-    """Runtime settings for the transaction-labels load."""
-
     labels_uri: str = DEFAULT_LABELS_URI
     gold_dir: Path = DEFAULT_GOLD_DIR
     master: str = DEFAULT_MASTER
@@ -87,22 +83,16 @@ class TransactionLabelsConfig:
     postgres_days: int = 0
 
     def validate(self) -> None:
-        """Raise when required runtime values are invalid."""
-
         if self.write_mode not in SUPPORTED_WRITE_MODES:
             allowed = ", ".join(sorted(SUPPORTED_WRITE_MODES))
             raise ValueError(f"write_mode must be one of: {allowed}")
 
     def gold_table_name(self) -> str:
-        """Return the Iceberg-catalog-qualified name of the transaction-labels table."""
-
         return f"{self.iceberg.catalog_name}.gold.{TABLE_NAME}"
 
 
 @dataclass(frozen=True)
 class TransactionLabelsResult:
-    """Evidence summary for one transaction-labels load."""
-
     labels_uri: str
     iceberg_table: str
     row_count: int
@@ -116,8 +106,6 @@ class TransactionLabelsResult:
     postgres_rows: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-serializable transaction-labels load summary."""
-
         return {
             "labels_uri": self.labels_uri,
             "iceberg_table": self.iceberg_table,
@@ -134,8 +122,6 @@ class TransactionLabelsResult:
 
 
 def build_transaction_labels(config: TransactionLabelsConfig) -> TransactionLabelsResult:
-    """Read the generator's daily label files and materialize `gold.transaction_labels`."""
-
     from pyspark import StorageLevel
     from pyspark.sql import functions as spark_functions
 
@@ -206,8 +192,6 @@ def _build_spark_session(
     postgres: PostgresJdbcConfig | None = None,
     spark_conf: dict[str, str] | None = None,
 ) -> Any:
-    """Create the Spark session used by the transaction-labels job."""
-
     try:
         from pyspark.sql import SparkSession
     except ImportError as exc:
@@ -228,16 +212,12 @@ def _build_spark_session(
 
 
 def _write_summary(result: TransactionLabelsResult, output_dir: Path) -> None:
-    """Write the transaction-labels load evidence summary next to its table."""
-
     output_dir.mkdir(parents=True, exist_ok=True)
     with (output_dir / SUMMARY_FILE_NAME).open("w", encoding="utf-8") as file:
         json.dump(result.to_dict(), file, indent=2)
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the command-line parser for the transaction-labels load."""
-
     parser = argparse.ArgumentParser(
         description="Load the generator's raw training-label CSV into gold.transaction_labels."
     )
@@ -265,8 +245,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run the transaction-labels load from the command line."""
-
     args = build_parser().parse_args(argv)
     config = TransactionLabelsConfig(
         labels_uri=args.labels_uri,

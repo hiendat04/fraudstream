@@ -32,8 +32,6 @@ BASELINE_BASIS = "no_tolerance_baseline"
 
 @dataclass(frozen=True)
 class WatermarkLatencyProfile:
-    """Validated measurement used to configure Flink out-of-orderness."""
-
     environment: str
     source_path: str
     source_sha256: str
@@ -61,13 +59,9 @@ class WatermarkLatencyProfile:
 
     @property
     def delay_basis(self) -> str:
-        """Where the watermark delay comes from."""
-
         return BASELINE_BASIS if self.baseline_delay_seconds is not None else "measured_p95_source_event_time_latency"
 
     def validate(self) -> None:
-        """Raise when the profile cannot safely configure a watermark."""
-
         if not self.environment.strip():
             raise ValueError("environment must not be blank")
         if not self.source_path.strip():
@@ -92,8 +86,6 @@ class WatermarkLatencyProfile:
             raise ValueError("a baseline watermark delay must be greater than zero")
 
     def to_dict(self) -> dict[str, Any]:
-        """Return the persisted engineering evidence contract."""
-
         self.validate()
         return {
             "schema_version": PROFILE_SCHEMA_VERSION,
@@ -208,8 +200,6 @@ def measure_watermark_latency(
 
 
 def load_watermark_latency_profile(path: Path) -> WatermarkLatencyProfile:
-    """Load and validate a persisted watermark latency profile."""
-
     if not path.is_file():
         raise FileNotFoundError(
             f"watermark latency profile does not exist: {path}. "
@@ -254,8 +244,6 @@ def load_watermark_latency_profile(path: Path) -> WatermarkLatencyProfile:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the watermark calibration CLI parser."""
-
     parser = argparse.ArgumentParser(
         description="Measure source event-time latency and write a p95 watermark profile."
     )
@@ -266,8 +254,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Measure and persist one watermark latency profile."""
-
     try:
         args = build_parser().parse_args(argv)
         profile = measure_watermark_latency(

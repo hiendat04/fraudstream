@@ -96,8 +96,6 @@ def estimate(
     window_end: str,
     model_name: str = "fraud-detection",
 ) -> PerformanceSummary:
-    """The analysis window's estimated performance, fitted on the reference."""
-
     described = {"model_name": model_name, "model_version": model_version, "window_start": window_start,
                  "window_end": window_end, "rows": len(analysis)}
     if reference["is_fraud"].mean() * len(analysis) < MIN_EXPECTED_FRAUDS:

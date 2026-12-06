@@ -103,8 +103,6 @@ class Embedder:
 
 
 def embed(texts: list[str]) -> np.ndarray:
-    """One row of DIMENSIONS floats, of length 1, per text."""
-
     return _embedder().embed(texts)
 
 

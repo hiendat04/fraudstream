@@ -1,5 +1,3 @@
-"""Tests for the check that the versions answering match the InferenceService's split."""
-
 import json
 from collections import Counter
 

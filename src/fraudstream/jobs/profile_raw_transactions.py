@@ -7,7 +7,7 @@ Spark and writes those facts to `_data_profile.json`. It also adds the distinct
 counts to the generator's `_quality_summary.json`, where the data-quality report
 reads them.
 
-Run from the repo root. Credentials come from `. infra/vault/env.sh`. On the laptop:
+Run from the repo root. Credentials come from `. infra/vault/env.sh`. Locally:
 
     PYTHONPATH=src uv run --extra spark --extra storage python -m fraudstream.jobs.profile_raw_transactions --master "local[8]"
 
@@ -88,8 +88,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Read the files the manifest lists, profile them, and write the results next to the manifest."""
-
     from pyspark.sql import SparkSession
 
     args = build_parser().parse_args(argv)

@@ -61,8 +61,6 @@ def fraud_training_pipeline(
     mlflow_uri: str = MLFLOW_URI,
     data_table: str = DATA_TABLE,
 ) -> None:
-    """Train the fraud model end to end, with the training step spread across workers."""
-
     retrieved = retrieve(
         start_date=start_date,
         end_date=end_date,

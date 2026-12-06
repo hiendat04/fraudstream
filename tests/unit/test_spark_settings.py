@@ -1,5 +1,3 @@
-"""Unit tests for the --spark-conf flag the Spark jobs share."""
-
 from __future__ import annotations
 
 import argparse

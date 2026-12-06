@@ -45,8 +45,6 @@ def _write_json(path: Path, payload: dict[str, Any]) -> None:
 
 
 def main() -> None:
-    """Write expanded connections and the repository-owned Spark pool definition."""
-
     variables = _load_json("variables.json")
     slots = int(variables["fraudstream_spark_pool_slots"])
     if slots <= 0:

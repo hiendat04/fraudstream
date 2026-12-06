@@ -11,10 +11,13 @@ those problems on purpose and builds the whole MLOps loop around handling them.
 ## Contents
 
 - [At a glance](#at-a-glance)
+- [See it run](#see-it-run)
+- [Tech stack](#tech-stack)
 - [Highlights](#highlights)
+- [Design decisions](#design-decisions)
 - [How it fits together](#how-it-fits-together): the two platforms, and the CI/CD pipeline
 - [What's inside](#whats-inside): every part, with its doc
-- [Novel ideas](#novel-ideas)
+- [Known limits](#known-limits)
 - [Quick start](#quick-start)
 - [Tests](#tests)
 - [Repository layout](#repository-layout)
@@ -23,60 +26,96 @@ those problems on purpose and builds the whole MLOps loop around handling them.
 
 | Area | Result |
 |---|---|
-| Raw zone | a stopped run left **730 of 730** files on `main` in lakeFS; the same stop deleted 726 of them before |
-| Spark | Silver sort **17x faster** per task (665 s → 39 s) with AQE and 800 shuffle partitions; an hour-long skewed join task cut to 28 s |
-| Flink | job graph cut **80%** (30 → 6 vertices) by operator chaining |
-| Fraud detection model | test PR-AUC **1.77x** the fraud base rate, on a time-ordered split |
+| Docker | batch image 13.2 GB → **1.55 GB** on disk, **8.5x smaller** |
+| Spark | Silver sort 665 s → **39 s** per task (**17x**) with AQE and 800 shuffle partitions; a skewed join task 1 hour → **28 s** |
+| Flink | unread Kafka messages piled up from 580,000 to 990,000, and now shrink, with chaining and parallelism 4 (30 → 6 tasks); too-late records **61% → 28%** and **80% more** feature rows, with a watermark measured from real delays |
+| Iceberg | a customer lookup 2.33 min → **5.06 s** (**28x**) by partitioning; a streaming table query 3.75 s → **209 ms** (**18x**) after compaction |
+| PostgreSQL | a customer's newest payments 335 ms → **0.075 ms** (**~4,500x**) with an index |
 | Serving | p95 **280 ms**, p99 **390 ms**, **0 of 15,000** failed at 50 req/s over HTTPS |
 | Releases | **2,000 of 2,000** requests served through a failed release and its rollback |
-| Canary | a new model version promoted from 20% to 100% in **41 minutes** |
+| LLM serving | time to first token 13.0 → **5.1 s** (**2.5x**) and output 4.0 → **7.6 tokens/s** with Q4_0 weights; median first token **4x** sooner with llm-d's cache-aware routing |
+| Agent fleet | 20 conversations in **57 MiB** on 3 workers, against 140–300 MiB as a pod each; a conversation starts in **2.06 s** |
 | Tests | **100%** line and branch coverage on the APIs, **86.2%** mutation score |
-| LLM serving | time to first token **2.5x faster** (13.0 → 5.1 s); **4x** with llm-d's cache-aware routing |
-| RAG | **12 of 12** golden questions find their page |
-| Agents | **6 of 6** eval questions answered with citations; a conversation starts in **2.06 s** |
-| Cloud | the serving path on GKE for about **$0.20 an hour**, up and down in one command |
-| Secrets | **21** in Vault, **0** in the repository |
+| Fraud detection model | test PR-AUC **0.028** against a 1.6% fraud rate (1.77x chance), on a time-ordered split; [why it's low](#about-the-models-score) |
+
+### About the model's score
+
+The PR-AUC is low on purpose, and it's honest. The data is synthetic, and the generator's
+strongest reason for fraud, a customer belonging to a fraud ring, never reaches the data
+the model sees. Every driver that does reach it is already a feature. The notebook and the
+distributed pipeline agree to the third decimal (0.0279 and 0.0283), so nothing leaks. The
+platform around the model is the point, and it found where the missing signal is: ten
+shared devices carry 28.6% of all fraud, and the model catches 15% of it
+([21_memgraph.md](docs/ml_and_llm/21_memgraph.md)).
+
+## See it run
+
+An analyst asks the coordinator agent who has to agree before a payment is blocked. It asks
+the risk agent, which finds the rule in the handbook and cites the section it came from:
+
+![The coordinator's answer: when to block a payment and the four-eyes rule, cited from the handbook](images/multi_agents/09-coordinator-policy-answer.png)
+
+Under a load test, KEDA adds inference API pods, and Grafana shows the model's answer
+time falling as they take traffic:
+
+![Grafana during a load test: answer time, gateway traffic and KEDA replicas](images/observability/03-grafana-web-apis-model-and-replicas.png)
+
+The three batch pipelines in Airflow, each started by the previous one's validated data:
+
+![The three Airflow DAGs, each run green](images/airflow/dag_run_sequence.png)
+
+## Tech stack
+
+| Layer | Tools |
+|---|---|
+| Data | Kafka, Spark, Flink, Iceberg, MinIO, lakeFS, Trino, PostgreSQL, Airflow, DataHub |
+| ML | Feast, Redis, Kubeflow Pipelines and Trainer, XGBoost, MLflow, KServe, NannyML, Memgraph |
+| LLM | Qwen3 on llama.cpp, llm-d, agentgateway, kagent, Agent Substrate (gVisor), MCP, A2A, agentregistry, pgvector |
+| Platform | Docker, Kubernetes (kind and GKE), Helm, KEDA, NGINX Ingress, cert-manager, Vault, External Secrets, Terraform, Ansible, Jenkins |
+| Observability | Prometheus, Grafana, OpenTelemetry, Jaeger, Fluent Bit, Elasticsearch, Kibana |
+| Code and tests | Python, FastAPI, PySpark, PyFlink, pytest, Hypothesis, CrossHair, mutmut, Locust, Testcontainers |
 
 ## Highlights
 
-- **One lakehouse, two engines.** Spark (batch) and Flink (streaming) write to the same
-  Iceberg catalog on MinIO, and Trino queries both. A fraud label that arrives weeks late
-  joins the exact streaming features from that moment with a single query.
-- **Event-time streaming done properly.** Flink dedupes, windows and handles late data
-  using a watermark calibrated from measured p95 delay, not a guess.
-- **Point-in-time-safe features.** Eight explicit leakage rules, and a Feast store (Redis
-  online, Iceberg offline) so training and serving see the same features.
-- **A raw zone with commits and branches.** The raw CSVs sit in a lakeFS repository. Each
-  batch run writes to its own branch and reaches `main` only after its checks pass, so a
-  stopped run can't touch the data everything else is built from.
-- **Real orchestration and governance.** Asset-driven Airflow DAGs with validation gates
-  that stop bad data early. DataHub shows lineage, contracts and quality results.
-- **Reproducible ML.** Distributed XGBoost on Kubeflow. Every model in MLflow is linked to
-  the Iceberg snapshot of the exact rows it trained on.
-- **Production-style serving.** KServe with the model inside its image, an inference API
-  and a drift API on Kubernetes, with KEDA autoscaling and automatic Helm rollback.
-- **A real front door.** Every API sits behind an NGINX gateway with its own domain,
-  HTTPS from a local CA, basic auth and a per-client rate limit. CI checks the HTTPS
-  redirect and the login after each deploy and rolls back an API left open.
-- **One vault for every secret.** HashiCorp Vault holds every password, key and token, and
-  nothing in the repository does. Each reader logs in as itself and reads only its own
-  entries, and every read is in the audit log.
-- **Cloud in one command.** Terraform and Ansible bring the serving path up on GKE and
-  take it down again, with a budget and a leftover check so a forgotten session can't
-  run up a bill. A payment scored in the cloud matches the laptop to the last decimal.
-- **Watched, not guessed.** Every payment leaves a trace, a log line and a count. A daily
-  pipeline checks the model's inputs against its training data without waiting for
-  labels, and starts retraining when they move.
-- **Never swapped blind.** A new model version takes a share of real traffic next to the
-  served one. A Jenkins job steps it up, rolls it back when it is unhealthy, and stops
-  for a person when it behaves differently. Every step is a commit.
-- **Tested with numbers.** 100% line and branch coverage on both APIs, 86% mutation score,
-  property-based tests, and a load test judged against an SLA fixed in advance.
-- **CI/CD.** Jenkins tests every branch and deploys the deploy branch, the MCP servers and
-  the agents included. Every image is tagged with its commit, and an agent's prompt
-  reaches production only after its eval questions pass.
-- **Measured, not claimed.** Spark AQE and Flink chaining experiments are captured from
-  the runtime UIs, with before and after numbers.
+- **Batch and streaming, one lakehouse.** Spark and Flink write to the same Iceberg
+  catalog on MinIO, and Trino queries both. Flink handles late data with a watermark
+  calibrated from the measured p95 delay, so a fraud label that arrives weeks late still
+  joins the exact streaming features from that moment.
+- **Bad data stops early.** The raw CSVs sit in lakeFS: each batch run writes to its own
+  branch and reaches `main` only after its checks pass. Airflow DAGs start each other
+  only on validated data, and DataHub shows the lineage and the check results.
+- **Training and serving see the same features.** Each payment sees only history up to
+  the day before it, through a Feast store (Redis online, Iceberg offline). Distributed XGBoost on Kubeflow, and every model in
+  MLflow is linked to the Iceberg snapshot of the exact rows it trained on.
+- **Production-style serving.** KServe, the inference and drift APIs on Kubernetes with
+  KEDA autoscaling and automatic Helm rollback, behind an NGINX gateway with HTTPS, basic
+  auth and a rate limit. Every secret lives in Vault, none in the repository.
+- **Watched, and never swapped blind.** Every payment leaves a trace, a log line and a
+  count. A daily pipeline catches drift without waiting for labels and starts
+  retraining. A new model version takes a share of real traffic, and a Jenkins job steps
+  it up or rolls it back, each step a commit.
+- **Shipped by CI/CD, to the cloud in one command.** Jenkins tests every branch and
+  deploys `main`, agents only after their eval questions pass. Terraform and Ansible bring
+  the platform up on GKE and down again, with a budget and a leftover check.
+
+## Design decisions
+
+- **The ML layer decides; the LLM layer explains.** A 4B model can be wrong, so it never
+  scores a payment. The agents read the model's score through MCP tools and can't change
+  it, so every decision stays reproducible and tested.
+- **Split by time, judged by PR-AUC.** A random split would let the model train on the
+  future. At 1.6% fraud, a model that flags nothing is 98% accurate, so accuracy is
+  ignored: PR-AUC drives early stopping and judges every version, and the threshold is
+  fitted on validation, not left at 0.5.
+- **The model inside its image.** The image tag names the model version it carries, so a
+  pod starts without MLflow or MinIO, and the tag says exactly what is served.
+- **Two stores for the same rows.** Iceberg on MinIO keeps every row for training and
+  history. PostgreSQL keeps a recent window, indexed for fast lookups and quick SQL.
+- **A sandbox per conversation, not a pod per agent.** Each conversation runs in its own
+  gVisor sandbox, so one analyst's payment can't leak into another's chat, and it starts
+  in about 2 s from a snapshot. The trade-off is Substrate's fixed 370 MiB, which uses less
+  memory than a pod per conversation only past 30 to 50 conversations
+  ([13_agent_fleet.md](docs/ml_and_llm/13_agent_fleet.md)).
 
 ## How it fits together
 
@@ -84,24 +123,7 @@ those problems on purpose and builds the whole MLOps loop around handling them.
 
 ![FraudStream architecture](images/architecture/data-and-ml-platform.svg)
 
-A payment's way to a score is **P**; everything else feeds it,
-watches it or ships it.
 
-| Flow | What moves |
-|---|---|
-| **B** batch | the offline CSVs, committed in lakeFS on MinIO, through Spark's bronze, silver and gold: every row into Iceberg on MinIO (B1), and a copy of each table saved to PostgreSQL for quick SQL (B2) |
-| **S** streaming | live events through Kafka and Flink: clean transactions, 5-minute features and late events, each to its own topic |
-| **O** orchestration | the engineer starts DP1 and the replay producer; each DAG's last check starts the next one. Airflow only starts work: the Spark jobs, Feast's materialize, the drift job and retraining. No data passes through it. There is no Spark cluster: each Spark task starts its own `local[4]` session in the Airflow scheduler's container, and a 1-slot pool runs one at a time |
-| **G** governance | PostgreSQL's schemas (G1) and each DAG's lineage and checks (G2), published to DataHub by `datahub/scripts/publish.sh` |
-| **I** inspection | an engineer's SQL on PostgreSQL and Trino |
-| **F** features | offline features from Iceberg, materialized into Redis; window features pushed online |
-| **T** training | point-in-time features to distributed training on Kubeflow, the model registered in MLflow |
-| **P** payment | one payment through the gateway, its online features, a score from the model, then the drift check |
-| **M** monitoring | the drift job's PSI; metrics, logs and traces into Prometheus, Elasticsearch and Jaeger, all three read by Grafana |
-| **A** A/B testing | a new model version's share of traffic, set and promoted |
-| **D** delivery | a push, tested, built and deployed by Jenkins |
-| **K** cloud | `infra/session.sh` brings it all up on Google Cloud: Terraform builds the network, the registry, a GKE cluster and the platform VM; Ansible makes the VM the local Compose stack, seeded from local data; GKE runs the APIs, the model and Kubeflow, and reaches the VM's stores by their local names |
-| **V** security | every secret from Vault on the platform VM; External Secrets copies each one into the GKE namespace that reads it: NGINX, the Inference API, Grafana and Kubeflow |
 
 ### How a payment's features stay correct
 
@@ -124,89 +146,94 @@ sequenceDiagram
     Note over F: up to 40 min late → the window is corrected<br/>later → financial_transactions_late, never dropped
     F->>I: every clean event, late ones included
     I->>T: point-in-time join
-    Note over I,T: history ends the day before the payment<br/>8 leakage rules, split by time
+    Note over I,T: history ends the day before the payment, split by time
     A->>R: the payment's features
-    Note over A: a value counts only if it was true before the payment<br/>and is younger than its TTL: 31 or 91 days, 1 h for streams
+    Note over A: only values from before the payment,<br/>no older than 31 or 91 days (1 h for streams)
     A->>A: the same 51 features the model trained on
 ```
 
-Late data is corrected, not lost. Training never sees the future. Serving never uses a
-value training would have thrown away: the online store once held values 99 and 136
-days old, and the API refuses them.
+Late data is corrected, not lost. Training never sees the future. Serving refuses any
+value older than training would have used.
 
 ### The LLM platform
 
 ![FraudStream LLM platform](images/architecture/llm-platform.svg)
 
 The ML layer decides; the LLM layer explains. The fraud detection model scores every
-payment, and nothing in the LLM layer can change that score. An analyst asks the
+payment, and nothing in the LLM layer can change that score. A user asks the
 coordinator why a payment was flagged. The sandboxed coordinator asks two sandboxed specialists,
 and they answer from the same features and the same model, through MCP tools.
 
-| Flow | What moves |
-|---|---|
-| **Q** question | the analyst's question to the coordinator, then through the A2A gateway to a specialist, each one a sandboxed actor under gVisor, restored for this conversation |
-| **L** LLM | the coordinator's chat completions on every question, then each specialist's when the coordinator asks it, through the LLM gateway and llm-d to Qwen3 on llama.cpp |
-| **M** MCP tools | a specialist's tool calls through the MCP gateway to the servers, the APIs and the stores |
-| **R** RAG | the handbook, model cards and feature pages, chunked and embedded into Iceberg and pgvector by a job Airflow starts daily |
-| **D** delivery | an agent's prompt and manifest, deployed only when its eval questions pass |
-| **O** observability | the gateways' metrics and traces, the Data APIs' logs, and the dashboards on them |
-| **V** security | every key from Vault on the platform VM, copied into its namespace on GKE by External Secrets |
-| **K** cloud | the same session on Google Cloud: the gateways, agents, LLMs and Data APIs on GKE; Airflow, the stores, MLflow, Jenkins and Vault on the platform VM |
 
 ### From a push to production
 
 ```mermaid
 flowchart TB
     DEV(["engineer"]) -- "1 · git push" --> GH[("GitHub")]
-    GH -- "2 · run<br/>by webhook" --> TEST["<b>Test</b><br/>11 suites in parallel<br/>on every branch"]
-    TEST -- "3" --> GATE{"deploy<br/>branch?"}
-    GATE -- "no" --> STOP(["tested only"])
-    GATE -- "4 · yes" --> APIS
+    GH -- "2 · webhook" --> TEST
+    USER(["analyst · client"]) -- "HTTPS" --> IP
 
-    subgraph DEPLOY["Jenkins deploys, in order · each part only when its files changed"]
-        APIS["<b>Web APIs</b> ×3<br/>build · helm upgrade<br/>new version and gateway checked, or rolled back"]
-        MODEL["<b>Model server</b><br/>the model inside its image · split checked"]
-        TRAIN["<b>Training pipeline</b><br/>a new Kubeflow version"]
-        AIR["<b>Airflow pipelines · stream push job</b><br/>synced · DAGs import · still running"]
-        RAG["<b>RAG pipeline</b><br/>handbook to MinIO · one run, golden questions"]
-        MCP["<b>MCP servers</b><br/>installed · tools checked"]
-        AG["<b>Agents</b> ×3<br/>prompt as candidate · eval questions pass,<br/>then production and agentregistry, or rolled back"]
-        APIS --> MODEL --> TRAIN --> AIR --> RAG --> MCP --> AG
+    subgraph GCP["Google Cloud · built by Terraform, its state in Cloud Storage"]
+        subgraph NET["VPC network · subnet · firewall"]
+            subgraph VM["Compute Engine VM · set up by Ansible"]
+                TEST["<b>Jenkins · Test</b><br/>11 suites in parallel<br/>on every branch"]
+                TEST -- "3" --> GATE{"main?"}
+                GATE -- "no" --> STOP(["tested only"])
+                GATE -- "4 · yes" --> APIS
+                subgraph DEPLOY["Jenkins deploys, in order · each part only when its files changed"]
+                    APIS["<b>Web APIs</b> ×3<br/>build · helm upgrade<br/>new version and gateway checked, or rolled back"]
+                    MODEL["<b>Model server</b><br/>the model inside its image · split checked"]
+                    TRAIN["<b>Training pipeline</b><br/>a new Kubeflow version"]
+                    AIR["<b>Airflow pipelines · stream push job</b><br/>synced · DAGs import · still running"]
+                    RAG["<b>RAG pipeline</b><br/>handbook to MinIO · one run, eval questions"]
+                    MCP["<b>MCP servers</b><br/>installed · tools checked"]
+                    AG["<b>Agents</b> ×3<br/>prompt as candidate · eval questions pass,<br/>then production and agentregistry, or rolled back"]
+                    APIS --> MODEL --> TRAIN --> AIR --> RAG --> MCP --> AG
+                end
+                RO["<b>Model rollout job</b><br/>20 → 40 → 60 → 80%<br/>promote · roll back · hold"]
+                VA[("Vault")]
+                ST[("Airflow · PostgreSQL · Redis<br/>MLflow · MinIO")]
+            end
+            IP["static IP<br/>NGINX gateway"]
+            GKE["<b>GKE cluster</b><br/>web APIs · model · Kubeflow<br/>MCP servers · agents · LLMs"]
+        end
+        AR[("Artifact Registry<br/>images, tagged by commit")]
     end
 
-    MODEL -- "5 · a new canary" --> RO["<b>Model rollout job</b><br/>20 → 40 → 60 → 80%<br/>promote · roll back · hold"]
+    DEPLOY -- "push images" --> AR
+    AR -- "pull" --> GKE
+    DEPLOY -- "helm · kubectl" --> GKE
+    AIR -. "DAGs synced" .-> ST
+    MODEL -- "5 · a new canary" --> RO
     RO -. "6 · each step a commit" .-> GH
-    VA[("Vault")] -. "credentials at each use" .-> DEPLOY
-
-    DEV -. "a cloud demo, by hand" .-> SES
-    subgraph CLOUD["Cloud session"]
-        direction LR
-        SES["session.sh up"] --> TF["Terraform<br/>network · registry<br/>GKE · VM"] --> ANS["Ansible<br/>stores VM,<br/>seeded"] --> GKE["GKE deploy<br/>model and<br/>two APIs"]
-    end
+    VA -. "credentials at each use" .-> DEPLOY
+    IP --> GKE
+    GKE -. "stores by their local names" .-> ST
 
     classDef key fill:#1d4ed8,stroke:#1e3a8a,stroke-width:2px,color:#ffffff
     classDef store fill:#0f766e,stroke:#134e4a,color:#ffffff
     classDef llm fill:#f3e8ff,stroke:#7c3aed,color:#0f172a
-    class TEST,RO key
-    class GH,VA store
+    class TEST,RO,GKE key
+    class GH,VA,AR,ST store
     class RAG,MCP,AG llm
 ```
 
 1. **Push.** Every branch is pushed to GitHub.
-2. **Run.** GitHub's webhook starts Jenkins on every push.
+2. **Run.** GitHub's webhook starts Jenkins, on the Compute Engine VM.
 3. **Test.** All 11 test suites run in parallel, on every branch.
-4. **Deploy.** On the deploy branch, `main`, each part deploys only when its own files changed, and
-   checks itself after. An API answers with the new version and passes the gateway check,
-   or Helm rolls it back. An agent's prompt reaches production only when its eval
-   questions pass. The MCP servers go before the agents that use them.
+4. **Deploy.** On `main`, each part deploys only when its own files changed, and checks
+   itself after. Jenkins pushes each image to Artifact Registry, tagged with its commit,
+   and Helm rolls it out on GKE. An API answers with the new version and passes the
+   gateway check, or Helm rolls it back. An agent's prompt reaches production only when
+   its eval questions pass. The MCP servers go before the agents that use them.
 5. **Canary.** A new model version starts the rollout job.
 6. **Rollout.** It steps the canary up while it behaves like production, and commits each
    step, so Git always says what the cluster serves.
 
 The purple stages deploy the LLM platform. Jenkins reads every credential from Vault at
-the moment a step uses it. The cloud session is started by hand, when a demo is due:
-Terraform, then Ansible, then the GKE deploy ([17](docs/ml_and_llm/17_infrastructure_as_code.md)).
+the moment a step uses it. `infra/session.sh up` builds the Google Cloud side with
+Terraform and sets up the VM with Ansible; from then on, every push to `main` deploys
+to GKE ([17](docs/ml_and_llm/17_infrastructure_as_code.md)).
 
 ## What's inside
 
@@ -245,33 +272,33 @@ Terraform, then Ansible, then the GKE deploy ([17](docs/ml_and_llm/17_infrastruc
 | Fraud rings in a graph | Memgraph reads payments from Kafka so the risk agent can ask who shares a device; a daily Spark job turns shared devices into model inputs | [21_memgraph.md](docs/ml_and_llm/21_memgraph.md) |
 | Estimated performance | NannyML estimates the model's recall, precision and ROC AUC every day without labels; it caught v4 missing almost all fraud on data 300 times larger | [22_nannyml.md](docs/ml_and_llm/22_nannyml.md) |
 
-## Novel ideas
+## Known limits
 
-Two technologies the platform didn't have, each aimed at a weakness measured on the
-running platform:
-
-- **A graph database finds fraud rings**
-  ([21_memgraph.md](docs/ml_and_llm/21_memgraph.md)). Ten shared devices carry 28.6% of all
-  fraud, and a payment on one is 25 times as likely to be fraud. The model never sees a
-  device, so it catches only 15% of that fraud. Memgraph, reading from Kafka, shows who
-  shares a device to the risk agent, and a daily Spark job turns shared devices and IPs
-  into ring features for the model.
-- **Performance estimated before the labels arrive**
-  ([22_nannyml.md](docs/ml_and_llm/22_nannyml.md)). Fraud is confirmed weeks late, so real
-  recall is always weeks late. NannyML estimates it daily from the model's own scores.
-  On data that grew about 300 times, it showed version 4's recall falling from 28% to an
-  estimated 1%, while PSI flagged the same 25 count inputs.
+- **Synthetic data.** The fraud is planted by a generator, so the model's score says more
+  about the generator than about real fraud ([why](#about-the-models-score)). Next: a
+  public fraud dataset through the same pipelines.
+- **Spark without a cluster.** Each Spark task runs as `local[4]` inside the Airflow
+  scheduler's container, one at a time. Next: Spark on Kubernetes.
+- **One machine, no GPU.** Locally, everything runs on a single kind node, and Qwen3-4B
+  runs on a MacBook's CPU, so a coordinator answer takes 100 to 450 s. Next: a GPU node
+  for the model servers.
+- **Early agent fleet.** Agent Substrate 0.0.9 keeps its snapshots in a single RustFS pod
+  that isn't durable, runs Valkey without TLS, and has a fixed pool of three workers
+  that KEDA can't scale ([13_agent_fleet.md](docs/ml_and_llm/13_agent_fleet.md#known-limits)).
+- **One VM for the cloud stores.** In a cloud session, the stores, Airflow, MLflow,
+  Jenkins and Vault run on one VM set up by Ansible, not on managed services. Next: Cloud
+  SQL and Memorystore for the stores.
 
 ## Quick start
 
-You need Docker with Compose, Java, and [`uv`](https://docs.astral.sh/uv/) (root project
+We'll need Docker with Compose, Java, and [`uv`](https://docs.astral.sh/uv/) (root project
 targets Python 3.14). Flink, Airflow, DataHub, Feast and the ML pieces each run in their
 own isolated environment, because their Python versions don't match.
 
 ```bash
 uv sync --extra kafka --extra spark --extra storage
 
-# infrastructure: Vault first, then everything else with its passwords from Vault
+# get credentials from Vault first
 ./infra/vault/unseal.sh
 vault login -method=userpass username=operator
 . infra/vault/env.sh

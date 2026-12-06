@@ -16,10 +16,8 @@ RUN apt-get update \
  && apt-get install --yes --no-install-recommends rsync build-essential jq python3 \
  && apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# The Debian docker.io package ships only dockerd, not the docker CLI, so the
-# client, compose and buildx (Docker's own apt repo, not Debian's) are fetched as
-# static binaries the same way kubectl, kind and helm are. Without buildx the
-# legacy builder runs and warns that it is deprecated.
+# Debian's docker.io has no docker CLI, so the client, compose and buildx are static
+# binaries, like kubectl, kind and helm.
 RUN ARCH=$(dpkg --print-architecture) \
  && case "$ARCH" in arm64) DOCKER_ARCH=aarch64 ;; amd64) DOCKER_ARCH=x86_64 ;; *) echo "unsupported arch: $ARCH" >&2; exit 1 ;; esac \
  && curl -fsSLo /usr/local/bin/kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${ARCH}/kubectl" \

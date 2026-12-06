@@ -15,8 +15,6 @@ SPLIT_NAMES = ("train", "validation", "test")
 
 
 def _boundary(value: str | datetime, timestamps: Any) -> Timestamp:
-    """Match a boundary to the timestamp column's timezone awareness."""
-
     stamp = pd.Timestamp(value)
     column_tz = getattr(timestamps.dtype, "tz", None)
     if column_tz is not None and stamp.tz is None:
@@ -35,15 +33,6 @@ def chronological_split(
     label_column: str = "is_fraud",
     require_both_classes: bool = True,
 ) -> dict[str, Any]:
-    """Split a labeled frame into train/validation/test by event time.
-
-    Bounds are half-open: a row exactly on a boundary belongs to the later
-    split. The split is by time rather than at random because the features
-    are rolling aggregates of an entity's own history, so a randomly placed
-    future row would let the model learn from behaviour that had not happened
-    yet at the moment the earlier rows were scored.
-    """
-
     timestamps = frame[timestamp_column]
     train_bound = _boundary(train_end, timestamps)
     validation_bound = _boundary(validation_end, timestamps)
@@ -70,8 +59,6 @@ def chronological_split(
 
 
 def split_summary(splits: dict[str, Any], *, label_column: str = "is_fraud") -> Any:
-    """Return per-split row counts, date ranges, and fraud rates for reporting."""
-
     return pd.DataFrame(
         [
             {

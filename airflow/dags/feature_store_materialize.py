@@ -25,10 +25,7 @@ with DAG(
     with TaskGroup(group_id="materialize", tooltip="Apply definitions and load the online store") as materialize:
         apply_feature_repo = BashOperator(
             task_id="apply_feature_repo",
-            # `feast apply` validates every source with a `SELECT *`, which
-            # starts its own local Spark session -- it needs the same pool as
-            # the task below to avoid running unmanaged alongside the batch
-            # Spark jobs that `fraudstream_spark_pool_slots` serializes.
+            # `feast apply` starts its own Spark session, so it takes the batch jobs' pool too.
             pool=SPARK_POOL,
             bash_command=(
                 "set -euo pipefail\n"

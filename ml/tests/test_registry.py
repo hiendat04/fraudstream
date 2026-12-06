@@ -63,7 +63,6 @@ class RegistryTest(unittest.TestCase):
             tracking_uri=self.tracking_uri,
         )
 
-    # ------------------------------------------------------------------
 
     def test_it_logs_the_settings_the_model_was_trained_with(self):
         recorded = self.record()

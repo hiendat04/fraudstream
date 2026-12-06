@@ -39,12 +39,7 @@ _ENV_FOR_YAML_DIFF = {
     "MINIO_ENDPOINT": "http://minio:9000",
     "MINIO_ACCESS_KEY": "key",
     "MINIO_SECRET_KEY": "secret",
-    # feature_store.yaml always encodes the jdbc catalog branch under the
-    # "iceberg" name, so configs_from_env() must be pinned to the same
-    # values here rather than inheriting whatever FRAUDSTREAM_ICEBERG_* the
-    # ambient shell happens to have set -- otherwise a locally-exported
-    # catalog_type="hadoop" would build the wrong conf branch and fail this
-    # test for a reason unrelated to real drift.
+    # Pinned, so a FRAUDSTREAM_ICEBERG_* exported in the shell can't change the conf.
     "FRAUDSTREAM_ICEBERG_CATALOG_NAME": "iceberg",
     "FRAUDSTREAM_ICEBERG_CATALOG_TYPE": "jdbc",
     "FRAUDSTREAM_ICEBERG_WAREHOUSE_URI": "s3a://fraudstream/warehouse",

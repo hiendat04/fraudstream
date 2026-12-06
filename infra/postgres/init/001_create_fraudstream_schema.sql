@@ -583,11 +583,8 @@ CREATE INDEX IF NOT EXISTS ix_feat_merchant_risk_rolling_category_date
 
 DROP TABLE IF EXISTS gold.feat_transaction_training;
 
--- No foreign key to gold.fact_transactions here on purpose: this table is
--- loaded straight from the generator's raw label CSV, independent of the
--- Gold build's load order (its DAG task has no upstream dependency on Gold
--- readiness), and a FK would make fact_transactions' overwrite TRUNCATE fail
--- without CASCADE.
+-- No foreign key to gold.fact_transactions: the labels load on their own, and a key would make
+-- the fact table's overwrite TRUNCATE fail.
 CREATE TABLE IF NOT EXISTS gold.transaction_labels (
     transaction_id TEXT PRIMARY KEY,
     is_fraud SMALLINT NOT NULL,

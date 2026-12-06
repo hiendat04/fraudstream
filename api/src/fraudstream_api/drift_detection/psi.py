@@ -10,8 +10,6 @@ FEW_VALUES = 10
 
 
 def bin_edges(reference_values: np.ndarray) -> np.ndarray:
-    """Choose the bin edges for one feature from its training values."""
-
     values = reference_values[~np.isnan(reference_values)]
     distinct = np.unique(values)
     if len(distinct) <= FEW_VALUES:
@@ -31,8 +29,6 @@ def bin_counts(values: np.ndarray, edges: np.ndarray) -> np.ndarray:
 
 
 def psi(reference: np.ndarray, current: np.ndarray) -> float:
-    """PSI between two sets of bin shares."""
-
     # An empty bin would divide by zero, so every share counts as at least EPSILON.
     expected = np.clip(reference, EPSILON, None)
     seen = np.clip(current, EPSILON, None)
@@ -40,8 +36,6 @@ def psi(reference: np.ndarray, current: np.ndarray) -> float:
 
 
 def status(value: float) -> str:
-    """The usual PSI bands."""
-
     if value >= DRIFT:
         return "drift"
     if value >= WARNING:

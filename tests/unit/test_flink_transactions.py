@@ -1,5 +1,3 @@
-"""Unit tests for the pure contracts behind the PyFlink streaming job."""
-
 from __future__ import annotations
 
 import copy

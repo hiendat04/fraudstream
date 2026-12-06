@@ -1,14 +1,4 @@
-"""Generate raw offline transaction data with intentional data quality problems.
-
-This module creates source-style financial transaction CSV files that can be
-ingested into a future Bronze zone. It intentionally simulates practical
-offline data problems: skew, high-cardinality identifiers, schema evolution,
-duplicate records, late arrivals, bursty traffic, missing values, inconsistent
-formats, and fraud-ring behavior.
-
-Each day is written on its own, as one CSV, a chunk of rows at a time,
-so memory stays flat however many rows are asked for, and days can be
-generated in parallel.
+"""Generate the raw offline transaction CSVs, with data quality problems planted on purpose.
 
 Run from the repo root. Credentials come from `. infra/vault/env.sh`.
 
@@ -204,8 +194,6 @@ CHUNK_ROWS = 100_000
 
 @dataclass(frozen=True)
 class CustomerProfile:
-    """Synthetic customer attributes used to generate transactions."""
-
     customer_id: str
     account_id: str
     home_city: str
@@ -216,8 +204,6 @@ class CustomerProfile:
 
 @dataclass(frozen=True)
 class MerchantProfile:
-    """Synthetic merchant attributes used to generate transactions."""
-
     merchant_id: str
     merchant_category: str
     merchant_city: str
@@ -235,8 +221,6 @@ class FraudRing:
 
 @dataclass(frozen=True)
 class GenerationContext:
-    """Reusable entities and scenario controls for one generator run."""
-
     customers: Sequence[CustomerProfile]
     merchants: Sequence[MerchantProfile]
     burst_dates: Sequence[date]
@@ -291,8 +275,6 @@ class DayStats:
             self.hours[row["event_timestamp"][11:13]] += 1
 
     def merge(self, other: "DayStats") -> None:
-        """Add another day's counts to these."""
-
         for name in ("base_rows", "rows", "fraud_rows", "late_rows", "missing_value_rows",
                      "inconsistent_format_rows", "ring_rows", "amount_total"):
             setattr(self, name, getattr(self, name) + getattr(other, name))
@@ -305,8 +287,6 @@ class DayStats:
 
 @dataclass(frozen=True)
 class DayResult:
-    """One generated day: where its files went, and what was in them."""
-
     event_date: date
     schema_version: str
     transactions_uri: str
@@ -316,19 +296,10 @@ class DayResult:
 
 @dataclass(frozen=True)
 class OfflineGeneratorConfig:
-    """Validated runtime settings for the offline transaction generator.
+    """`output_dir` holds only the local evidence files; the CSVs go to MinIO at `raw_uri`.
 
-    `output_dir` is local -- it only holds `_manifest.json` and the
-    `_quality_summary.*` evidence files, the same "local = evidence only"
-    convention every downstream layer's own summary JSON already follows.
-    The generated CSV partitions themselves are the actual raw source data
-    and live in MinIO under `raw_uri` (see `fraudstream.storage`).
-
-    `drift_start_date` / `drift_amount_multiplier_end` simulate gradual data
-    drift: from `drift_start_date` to the end of the history window, sampled
-    `amount` values are scaled by a factor ramping linearly from 1.0 to
-    `drift_amount_multiplier_end`. `None` (the default) disables drift
-    entirely -- existing configs are unaffected.
+    From `drift_start_date` to the end of the history, `amount` is scaled by a factor that
+    ramps linearly from 1.0 to `drift_amount_multiplier_end`. `None` turns drift off.
     """
 
     random_seed: int
@@ -359,8 +330,6 @@ class OfflineGeneratorConfig:
 
     @classmethod
     def from_json(cls, path: Path) -> "OfflineGeneratorConfig":
-        """Load generator configuration from a JSON file."""
-
         with path.open("r", encoding="utf-8") as file:
             raw = json.load(file)
 
@@ -396,8 +365,6 @@ class OfflineGeneratorConfig:
         return config
 
     def validate(self) -> None:
-        """Raise ValueError when the generator configuration is not usable."""
-
         positive_integer_fields = {
             "n_transactions": self.n_transactions,
             "n_customers": self.n_customers,
@@ -438,10 +405,8 @@ class OfflineGeneratorConfig:
 
 
 def generate_offline_transactions(config: OfflineGeneratorConfig, workers: int = 1) -> dict[str, Any]:
-    """Generate one transactions CSV and one label CSV per day, plus the evidence files.
-
-    `workers` days are generated at once. Every day draws from its own random
-    stream, seeded by its date, so the data is the same whatever the worker count.
+    """Each day draws from its own random stream, seeded by its date, so the output is the
+    same whatever the worker count.
     """
 
     config.validate()
@@ -464,13 +429,7 @@ def generate_offline_transactions(config: OfflineGeneratorConfig, workers: int =
 
 
 def _prepare_output_dir(output_dir: Path) -> None:
-    """Remove prior local evidence artifacts without deleting unrelated local files.
-
-    The raw CSV partitions themselves live in MinIO now (see
-    `storage.delete_prefix(config.warehouse, config.raw_uri)` in
-    `generate_offline_transactions`) -- this only clears the local
-    `_manifest.json` / `_quality_summary.*` evidence files.
-    """
+    """Clear only the local evidence files; the CSVs live in MinIO."""
 
     output_dir.mkdir(parents=True, exist_ok=True)
     for artifact in ["_manifest.json", "_quality_summary.json", "_quality_summary.csv"]:
@@ -487,8 +446,6 @@ def _generation_context(config: OfflineGeneratorConfig) -> GenerationContext:
 
 
 def _build_generation_context(config: OfflineGeneratorConfig, rng: random.Random) -> GenerationContext:
-    """Create reusable entities and scenario controls for one generator run."""
-
     return GenerationContext(
         customers=_generate_customers(config, rng),
         merchants=_generate_merchants(config, rng),
@@ -498,8 +455,6 @@ def _build_generation_context(config: OfflineGeneratorConfig, rng: random.Random
 
 
 def _generate_customers(config: OfflineGeneratorConfig, rng: random.Random) -> list[CustomerProfile]:
-    """Create high-cardinality customer and account identifiers."""
-
     customers: list[CustomerProfile] = []
     for index in range(config.n_customers):
         segment = _sample_weighted_value(CUSTOMER_SEGMENT_WEIGHTS, rng)
@@ -516,8 +471,6 @@ def _generate_customers(config: OfflineGeneratorConfig, rng: random.Random) -> l
 
 
 def _generate_merchants(config: OfflineGeneratorConfig, rng: random.Random) -> list[MerchantProfile]:
-    """Create high-cardinality merchant identifiers with category skew."""
-
     merchants: list[MerchantProfile] = []
     for index in range(config.n_merchants):
         category = (
@@ -538,8 +491,6 @@ def _generate_merchants(config: OfflineGeneratorConfig, rng: random.Random) -> l
 
 
 def _generate_burst_dates(config: OfflineGeneratorConfig, rng: random.Random) -> list[date]:
-    """Pick a small set of days with unusually high traffic."""
-
     if config.burst_day_count == 0:
         return []
 
@@ -549,8 +500,6 @@ def _generate_burst_dates(config: OfflineGeneratorConfig, rng: random.Random) ->
 
 
 def _generate_fraud_rings(config: OfflineGeneratorConfig, rng: random.Random) -> list[FraudRing]:
-    """Create reusable device/IP pairs that mimic coordinated fraud rings."""
-
     rings: list[FraudRing] = []
     for index in range(config.fraud_ring_count):
         rings.append(
@@ -635,8 +584,6 @@ def _generate_transaction(
     context: GenerationContext,
     rng: random.Random,
 ) -> TransactionRow:
-    """Create one synthetic transaction row on the given day."""
-
     customer = rng.choice(context.customers)
     merchant = rng.choice(context.merchants)
     event_time = _sample_event_time(event_date, rng)
@@ -696,8 +643,6 @@ def _generate_transaction(
 
 
 def _sample_event_time(event_date: date, rng: random.Random) -> datetime:
-    """Sample a time of day with daily seasonality and peak hours."""
-
     hour = int(_sample_weighted_value(PEAK_HOUR_LABEL_WEIGHTS, rng))
     minute = rng.randrange(60)
     second = rng.randrange(60)
@@ -705,8 +650,6 @@ def _sample_event_time(event_date: date, rng: random.Random) -> datetime:
 
 
 def _sample_created_timestamp(event_time: datetime, late_arrival_rate: float, rng: random.Random) -> datetime:
-    """Sample source creation time after the business event occurred."""
-
     if rng.random() < late_arrival_rate:
         delay_minutes = rng.randint(LATE_ARRIVAL_THRESHOLD_MINUTES + 1, 72 * 60)
     else:
@@ -715,8 +658,6 @@ def _sample_created_timestamp(event_time: datetime, late_arrival_rate: float, rn
 
 
 def _sample_channel(customer: CustomerProfile, rng: random.Random) -> str:
-    """Bias channels by customer segment while keeping global channel skew."""
-
     if customer.segment == "digital_only":
         return _sample_weighted_value(DIGITAL_ONLY_CHANNEL_WEIGHTS, rng)
     if customer.segment == "traveler":
@@ -730,8 +671,6 @@ def _sample_transaction_city(
     channel: str,
     rng: random.Random,
 ) -> str:
-    """Choose the transaction city from home behavior, merchant location, and travel."""
-
     if channel in {"online", "mobile_wallet"} and rng.random() < 0.70:
         return customer.home_city
     if customer.segment == "traveler" and rng.random() < 0.45:
@@ -742,8 +681,6 @@ def _sample_transaction_city(
 
 
 def _sample_amount(merchant_category: str, rng: random.Random, drift_multiplier: float = 1.0) -> Decimal:
-    """Sample a realistic transaction amount for the merchant category."""
-
     category_multipliers = {
         "travel": 7.5,
         "electronics": 4.2,
@@ -757,13 +694,7 @@ def _sample_amount(merchant_category: str, rng: random.Random, drift_multiplier:
 
 
 def _drift_multiplier(event_date: date, config: OfflineGeneratorConfig) -> float:
-    """Return the linear amount-drift multiplier active on a given event date.
-
-    Ramps linearly from 1.0 at `drift_start_date` to `drift_amount_multiplier_end`
-    by the end of the generated history window, so `amount` (and everything
-    downstream that aggregates it) drifts gradually rather than stepping
-    instantly.
-    """
+    """Linear ramp from 1.0 at `drift_start_date` to `drift_amount_multiplier_end` at the end of the history."""
 
     if config.drift_start_date is None or event_date < config.drift_start_date:
         return 1.0
@@ -776,14 +707,10 @@ def _drift_multiplier(event_date: date, config: OfflineGeneratorConfig) -> float
 
 
 def _sample_weighted_value(weights: Mapping[str, int], rng: random.Random) -> str:
-    """Sample one dictionary key using the dictionary values as relative weights."""
-
     return rng.choices(list(weights), weights=list(weights.values()))[0]
 
 
 def _sample_authentication_method(channel: str, is_fraud: bool, rng: random.Random) -> str:
-    """Sample authentication in a way that makes risky transactions inspectable."""
-
     if channel == "card_present":
         return rng.choice(["chip", "pin", "tap"])
     if is_fraud:
@@ -797,8 +724,6 @@ def _is_fraud_ring_transaction(
     fraud_rings: Sequence[FraudRing],
     rng: random.Random,
 ) -> bool:
-    """Return true for a small number of transactions tied to reusable fraud infrastructure."""
-
     if not fraud_rings:
         return False
     if channel not in {"online", "mobile_wallet"}:
@@ -819,8 +744,6 @@ def _sample_fraud_label(
     event_time: datetime,
     rng: random.Random,
 ) -> bool:
-    """Sample a rare fraud label with higher risk for selected transaction traits."""
-
     probability = 0.004
     if amount >= Decimal("500"):
         probability += 0.025
@@ -849,8 +772,6 @@ def _inject_raw_quality_issues(
     event_date: date,
     rng: random.Random,
 ) -> None:
-    """Inject light source-system messiness that downstream cleaning can solve."""
-
     if rng.random() < config.missing_value_rate:
         candidates = ["city", "merchant_id"]
         if event_date >= config.schema_change_date:
@@ -874,7 +795,7 @@ def _duplicate_rows(
     duplicate_rate: float,
     rng: random.Random,
 ) -> list[TransactionRow]:
-    """Repeat each row with probability `duplicate_rate`, so the rate holds however small the chunk."""
+    """A draw per row, so the rate holds however small the chunk."""
 
     return [dict(row) for row in rows if rng.random() < duplicate_rate]
 
@@ -884,8 +805,6 @@ def _build_quality_summary(
     results: Sequence[DayResult],
     burst_dates: Sequence[date],
 ) -> dict[str, Any]:
-    """Add the days' counts up into the evidence metrics for the generated source data."""
-
     total = DayStats()
     for result in results:
         total.merge(result.stats)
@@ -970,8 +889,6 @@ def _build_quality_summary(
 
 
 def _build_drift_summary(config: OfflineGeneratorConfig, results: Sequence[DayResult]) -> dict[str, Any]:
-    """Report mean amount before and after the drift start date, or that drift is off."""
-
     if config.drift_start_date is None:
         return {"enabled": False}
 
@@ -989,35 +906,25 @@ def _build_drift_summary(config: OfflineGeneratorConfig, results: Sequence[DayRe
 
 
 def _arrival_delay_minutes(row: TransactionRow) -> float:
-    """Calculate source arrival delay in minutes."""
-
     event_ts = datetime.fromisoformat(row["event_timestamp"])
     created_ts = datetime.fromisoformat(row["created_ts"])
     return (created_ts - event_ts).total_seconds() / 60
 
 
 def _rate(count: int, total: int) -> float:
-    """Return a rounded count-over-total rate."""
-
     return round(count / total, 4) if total else 0.0
 
 
 def _percentage(count: int, total: int) -> float:
-    """Return a rounded count-over-total percentage."""
-
     return round(_rate(count, total) * 100, 2)
 
 
 def _has_missing_values(row: TransactionRow) -> bool:
-    """Return true when a row has blank values in business-critical fields."""
-
     fields = ["merchant_id", "city", "device_id", "ip_address", "authentication_method"]
     return any(field in row and row[field] == "" for field in fields)
 
 
 def _has_inconsistent_format(row: TransactionRow, expected_currency: str) -> bool | str | Any:
-    """Return true for easy-to-clean source formatting issues."""
-
     city = row["city"]
     return (
         city != city.strip()
@@ -1028,14 +935,10 @@ def _has_inconsistent_format(row: TransactionRow, expected_currency: str) -> boo
 
 
 def _to_percentages(counts: Counter[str], total: int) -> dict[str, float]:
-    """Convert count values into sorted percentage values."""
-
     return {key: round((value / total) * 100, 2) for key, value in counts.most_common()}
 
 
 def _write_summary_artifacts(summary: dict[str, Any], output_dir: Path) -> None:
-    """Write JSON and CSV summary artifacts next to the generated source files."""
-
     with (output_dir / "_quality_summary.json").open("w", encoding="utf-8") as file:
         json.dump(summary, file, indent=2)
 
@@ -1072,8 +975,6 @@ def _write_summary_artifacts(summary: dict[str, Any], output_dir: Path) -> None:
 
 
 def _write_manifest(config: OfflineGeneratorConfig, summary: dict[str, Any], results: Sequence[DayResult]) -> None:
-    """Write a manifest that future Bronze ingestion jobs can consume."""
-
     manifest = {
         "dataset": "offline_transactions",
         "source_system": "fraudstream_generator",
@@ -1100,8 +1001,6 @@ def _write_manifest(config: OfflineGeneratorConfig, summary: dict[str, Any], res
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the command-line parser for the offline generator."""
-
     parser = argparse.ArgumentParser(description="Generate raw offline transaction source data.")
     parser.add_argument(
         "--config",
@@ -1136,8 +1035,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run the offline transaction generator from the command line."""
-
     args = build_parser().parse_args(argv)
     config = OfflineGeneratorConfig.from_json(args.config)
     if args.output_dir:

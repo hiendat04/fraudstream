@@ -42,8 +42,6 @@ def model_card(
     created_ms: int,
     run: Mapping[str, Any],
 ) -> Document:
-    """One card per registered version, from what its training run recorded."""
-
     metrics = run.get("metrics", {})
     params = run.get("params", {})
     if "production" in aliases:
@@ -84,8 +82,6 @@ XGBoost with max_depth {param("max_depth")}, learning_rate {param("learning_rate
 
 
 def feature_view_page(view: Any, entity_descriptions: Mapping[str, str]) -> Document:
-    """One page per Feast feature view: what it describes, what it holds, where it comes from."""
-
     entities = "; ".join(
         f"{name} ({entity_descriptions.get(name, 'no description')})" for name in view.entities
     )

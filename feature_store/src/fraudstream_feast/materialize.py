@@ -1,11 +1,7 @@
-"""Materialize offline feature rows into the online store, incrementally.
+"""Materialize offline features into the online store, incrementally.
 
-`FeatureStore.materialize_incremental` resumes from each feature view's stored
-watermark, and when a view has never been materialized it falls back to a
-window of `now - ttl`. For a historical dataset that fallback window can sit
-entirely after the data, in which case the run succeeds while loading nothing.
-This job therefore does one explicit full window per view the first time it
-sees it, and resumes incrementally on every run afterwards.
+A view never materialized before gets one full window first: Feast's own fallback,
+`now - ttl`, can sit after historical data and load nothing.
 
 Run from the repo root. Credentials come from `. infra/vault/env.sh`.
 
@@ -63,8 +59,6 @@ def materialize_features(
     feature_view_names: tuple[str, ...] = DEFAULT_FEATURE_VIEWS,
     summary_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Materialize each feature view into the online store and return run evidence."""
-
     store = FeatureStore(repo_path=repo_path)
     views = [store.get_feature_view(name) for name in feature_view_names]
     watermarks_before = {view.name: view.most_recent_end_time for view in views}
@@ -105,12 +99,8 @@ def materialize_features(
 
 
 def _spot_check_online_store(store: FeatureStore) -> dict[str, Any]:
-    """Read a handful of real entities back out of the online store for every batch view.
-
-    Watermarks alone are not proof: a run can advance every watermark and still
-    leave Redis empty for some views while others read back fine. Checking only
-    one view would let a regression in another hide behind a healthy aggregate,
-    so every batch feature view this job materializes gets its own read-back.
+    """Read real entities back from every batch view. Watermarks alone aren't proof: a run can
+    advance them all and still leave some views empty in Redis.
     """
 
     from feast.infra.offline_stores.contrib.spark_offline_store.spark import (
@@ -157,8 +147,6 @@ def _spot_check_online_store(store: FeatureStore) -> dict[str, Any]:
 
 
 def _sample_entity_ids(spark: Any, query: str, column: str) -> list[str]:
-    """Return a handful of distinct entity ids from Gold to use as spot-check probes."""
-
     return [row[column] for row in spark.sql(query).collect()]
 
 
@@ -170,8 +158,6 @@ def _spot_check_view(
     entity_type: str,
     entity_ids: list[str],
 ) -> dict[str, Any]:
-    """Read one feature back for a handful of real entities and count non-null results."""
-
     if not entity_ids:
         return {"name": view_name, "entity_type": entity_type, "requested": 0, "non_null": 0}
 
@@ -184,15 +170,11 @@ def _spot_check_view(
 
 
 def _parse_timestamp(value: str) -> datetime:
-    """Parse an ISO-8601 timestamp into a UTC-aware datetime."""
-
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run incremental materialization from the command line."""
-
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo-path", default=None, help="Feast repo directory. Defaults to $FEAST_REPO_PATH.")
     parser.add_argument(
