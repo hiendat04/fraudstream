@@ -19,3 +19,5 @@ infra/ansible/.seed/
 graphify-out
 CLAUDE.md
 .claude
+AGENTS.md
+.codex
