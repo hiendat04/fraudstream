@@ -1,9 +1,4 @@
-"""The golden questions: what an analyst asks each agent, the tool calls it must make and what its answer must hold.
-
-The truth is read when the check runs: a customer's or merchant's stored values, a
-device's counts and the handbook's chunks from the context API, and the model's answer
-for the payment from the inference API.
-"""
+"""The golden questions: what an analyst asks each agent, the tool calls it must make and what its answer must hold."""
 
 import re
 from dataclasses import dataclass, replace

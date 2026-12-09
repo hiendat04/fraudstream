@@ -1,20 +1,4 @@
-"""Asks the agents their golden questions through port-forwards, and checks the tool calls and the answers.
-
-Run from the repo root:
-
-    PYTHONPATH=agents/src uv run --project agents python agents/tools/check_agent.py --controller http://127.0.0.1:18083 --context-api http://127.0.0.1:18093 --inference-api http://127.0.0.1:18092 --agent risk-agent
-    PYTHONPATH=agents/src uv run --project agents python agents/tools/check_agent.py --controller http://127.0.0.1:18083 --context-api http://127.0.0.1:18093 --inference-api http://127.0.0.1:18092 --agent context-agent --load 3
-    PYTHONPATH=agents/src uv run --project agents python agents/tools/check_agent.py --controller http://127.0.0.1:18083 --context-api http://127.0.0.1:18093 --inference-api http://127.0.0.1:18092 --agent context-agent --load 10 --concurrency 2
-
-Every agent's questions are asked when no --agent is given; risk-agent-b, the risk
-agent on another model config, is asked the risk agent's questions when it is
-named. An answer passes when the agent finished, made the tool calls the question
-needs, and its answer holds what the stores and the fraud detection model say. --load sends one agent's first
-question that many times at once, to watch KEDA add a replica, and --concurrency
-sends them at most that many at a time. A sandboxed agent's question waits for a
-free worker, the time it waits counted in its seconds. With --pushgateway, a judged
-run pushes each agent's result there. Exits 1 if any check fails.
-"""
+"""Asks the agents their golden questions through port-forwards, and checks the tool calls and the answers."""
 
 import argparse
 import asyncio

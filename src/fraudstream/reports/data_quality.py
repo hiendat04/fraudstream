@@ -1,11 +1,4 @@
-"""An HTML report of the generated data, built from the generators' and profile's JSON summaries.
-
-It never reads the transactions or starts Spark.
-
-Run from the repo root:
-
-    PYTHONPATH=src uv run python -m fraudstream.reports.data_quality --dataset all --output reports/data_quality_report.html
-"""
+"""An HTML report of the generated data, built from the generators' and profile's JSON summaries."""
 
 from __future__ import annotations
 

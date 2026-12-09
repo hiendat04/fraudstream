@@ -1,6 +1,6 @@
 """The payment graph and its ring features against a real Memgraph in a throwaway container.
 
-Needs Docker; skipped without it. Run with `./cicd/test.sh integration`.
+Needs Docker; skipped without it.
 """
 
 from __future__ import annotations

@@ -1,9 +1,4 @@
-"""Runs one MCP server. MCP_SERVER=context runs fraud-context; MCP_SERVER=risk runs fraud-risk.
-
-    Run from the repo root:
-
-    MCP_SERVER=context PYTHONPATH=mcp_servers/src uv run --project mcp_servers python -m fraudstream_mcp
-"""
+"""Runs one MCP server. MCP_SERVER=context runs fraud-context; MCP_SERVER=risk runs fraud-risk."""
 
 import httpx
 import uvicorn

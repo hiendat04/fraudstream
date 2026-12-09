@@ -1,11 +1,4 @@
-"""Asking a kagent agent a question over A2A, and telling whether its answer quotes the tool's numbers.
-
-kagent's controller serves every agent's A2A endpoint: at /api/a2a/<namespace>/<agent>/,
-or at /api/a2a-sandboxes/<namespace>/<agent>/ for an agent sandboxed on Agent Substrate.
-A question is a JSON-RPC message/send; with blocking set, the answer comes back
-once the agent has finished, as a task whose artifacts hold the text and whose
-history holds the messages it sent on the way, tool calls among them.
-"""
+"""Asking a kagent agent a question over A2A, and telling whether its answer quotes the tool's numbers."""
 
 import re
 from collections.abc import Iterable

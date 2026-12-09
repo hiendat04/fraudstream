@@ -1,13 +1,6 @@
-"""Load test for the context API. The HTML report is the SLA record.
+"""Load test for the context API. The HTML report is the SLA record."""
 
-Each user makes one request a second, in the mix a copilot makes: three customer
-lookups, two merchant lookups and one handbook search in six. Ids come from real
-payments; a 404 for an id with no stored history is a right answer, not a failure.
 
-    cd api && set -a && . ../.env && set +a
-    uv run --group loadtest locust -f loadtest/context.py \
-        --headless -u 20 -r 20 -t 5m --html ../reports/load_test_context_api.html
-"""
 
 import json
 import os

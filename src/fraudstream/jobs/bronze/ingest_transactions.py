@@ -1,13 +1,4 @@
-"""Ingest the raw offline CSVs into Bronze, business values kept as raw strings.
-
-Run from the repo root. Credentials come from `. infra/vault/env.sh`. Locally:
-
-    PYTHONPATH=src uv run --extra spark --extra storage python -m fraudstream.jobs.bronze.ingest_transactions --write-mode overwrite
-
-On the full dataset, inside the Airflow container:
-
-    docker compose exec -w /opt/airflow/project -e MINIO_ACCESS_KEY -e MINIO_SECRET_KEY -e POSTGRES_USER -e POSTGRES_PASSWORD airflow-scheduler python -m fraudstream.jobs.bronze.ingest_transactions --write-mode overwrite
-"""
+"""Ingest the raw offline CSVs into Bronze, business values kept as raw strings."""
 
 from __future__ import annotations
 

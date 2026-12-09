@@ -1,18 +1,5 @@
-"""The embedding model, pinned once for the RAG pipeline and the context API.
+"""The embedding model, pinned once for the RAG pipeline and the context API."""
 
-Documents and questions must be embedded by exactly the same model. Otherwise, a
-search compares vectors from two different spaces and returns the wrong chunks
-without any error. So the model is named here, by repository, revision and file
-hashes, and both sides import this module.
-
-BAAI/bge-base-en-v1.5: 768 dimensions, 512 tokens, about 436 MB as ONNX, run with
-onnxruntime on the CPU. Questions are embedded the same way as documents: on the
-golden questions, its query instruction made no difference.
-
-Run from the repo root (the folder is where the model was downloaded):
-
-    PYTHONPATH=rag/src uv run --project rag python -m fraudstream_rag.embedding /opt/models/bge-base-en-v1.5 --check
-"""
 
 from __future__ import annotations
 

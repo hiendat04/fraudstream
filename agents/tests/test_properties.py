@@ -1,12 +1,4 @@
-"""Properties that must hold for any input Hypothesis invents.
-
-CrossHair drives the prompt-length rule and the 1% rule, integer comparisons it
-solves at the boundaries instead of guessing them. It can't see through the regex
-that finds numbers in an answer, so the property on whole answers, like the one
-on registering any text, is left to random search. So are the decision line and
-the cited chunks, both read with a regex. It also drives the A/B judge's
-properties, ratios of whole counts it can solve exactly.
-"""
+"""Properties that must hold for any input Hypothesis invents."""
 
 from hypothesis import assume, given, settings, strategies as st
 

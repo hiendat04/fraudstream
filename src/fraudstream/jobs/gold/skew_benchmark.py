@@ -1,21 +1,9 @@
 """Measure four ways of joining skewed transactions to their dimensions.
 
-Half of all transactions are in New York and 40% are `online_marketplace`, so a
-plain shuffle join sends those rows to one task each while the other tasks sit
-idle. The benchmark joins `silver.stg_transactions` to `gold.dim_city` and
-`gold.dim_merchant_category` once per strategy, writes nothing (`noop`), and
-records how long it took and how uneven the join's tasks were:
-
     baseline   plain shuffle join; adaptive execution and broadcast off
     adaptive   adaptive execution splits the oversized partitions
     salted     a random salt spreads each key over several tasks
     broadcast  the small dimension is copied to every task, so nothing is shuffled
-
-The spread comes from Spark's own REST API, the numbers behind the Stages tab.
-
-Run from the repo root, inside the Airflow container, once per strategy:
-
-    docker compose exec -w /opt/airflow/project -e MINIO_ACCESS_KEY -e MINIO_SECRET_KEY -e POSTGRES_USER -e POSTGRES_PASSWORD airflow-scheduler python -m fraudstream.jobs.gold.skew_benchmark --strategy baseline --retain-ui 600
 """
 
 from __future__ import annotations

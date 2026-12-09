@@ -1,22 +1,5 @@
-"""Delete the files failed writes left in an Iceberg table's folder on MinIO.
+"""Delete the files failed writes left in an Iceberg table's folder on MinIO."""
 
-A write puts its Parquet files on MinIO first and adds them to the table last, so a
-job that dies in between leaves files no snapshot points at. Queries never see them,
-but they still take up disk. Iceberg's own procedure compares the folder with every
-snapshot and removes only what none of them reference.
-
-Files of a write still in progress look exactly the same, and deleting them breaks
-the table when that write commits. By default only files a day old are touched. A
-shorter --older-than-hours clears a failed write straight away, so it refuses to run
-while another Spark job is running. It lists what it would delete unless given --delete.
-
---expire-snapshots also drops every snapshot but the current one. A full overwrite
-writes a new copy of the table and keeps the old copy for time travel, so these old
-copies are what takes the most disk, and only expiring their snapshots frees them.
-There is no way back to an expired version.
-
-    docker compose exec -w /opt/airflow/project -e MINIO_ACCESS_KEY -e MINIO_SECRET_KEY -e POSTGRES_USER -e POSTGRES_PASSWORD airflow-scheduler python -m fraudstream.jobs.remove_orphan_files --table bronze.raw_transactions --older-than-hours 0
-"""
 
 from __future__ import annotations
 

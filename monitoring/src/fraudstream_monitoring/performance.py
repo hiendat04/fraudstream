@@ -1,16 +1,5 @@
-"""Estimate the fraud detection model's recall, precision and ROC AUC before any label exists.
+"""Estimate the fraud detection model's recall, precision and ROC AUC before any label exists."""
 
-Fraud is confirmed weeks late. NannyML's confidence-based performance estimation
-(CBPE) learns, on a window whose labels are known, how the model's scores relate
-to being right, then reads the newest window's scores alone.
-
-A reference is one version's own test window, scored by that version, with the labels.
-Build it once per version, from the repo root:
-
-    PYTHONPATH=monitoring/src:api/src:ml/src uv run --project monitoring --group scoring python -m fraudstream_monitoring.performance reference --snapshot <snapshot> --start <validation_end> --end <end_date> --model-version 4 --tracking-uri http://localhost:18085 --out api/reference/fraud-detection-v4-performance.parquet
-
-The daily estimate (`estimate`) and its publishing (`publish`) run in the drift DAG.
-"""
 
 from __future__ import annotations
 

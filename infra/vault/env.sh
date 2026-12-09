@@ -1,7 +1,5 @@
 # Source it, don't run it: exports the secrets from Vault into this shell, for Compose and jobs run by hand.
 # Needs Vault unsealed and `vault login -method=userpass username=operator`.
-#   . infra/vault/env.sh
-#   PYTHONPATH=src python -m fraudstream.jobs.silver.transactions
 _vault_dir=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
 : "${VAULT_ADDR:=https://localhost:8200}" "${VAULT_CACERT:=$_vault_dir/tls/ca.crt}"
 export VAULT_ADDR VAULT_CACERT

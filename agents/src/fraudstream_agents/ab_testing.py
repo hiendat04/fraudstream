@@ -1,9 +1,4 @@
-"""Judging an A/B split from Prometheus: per variant, its calls, its failures, its p95 and its golden set.
-
-The LLM split's variants are the versions behind fraud-detection-llm, counted per backend
-at the LLM gateway for the benchmark's calls. The risk agent's variants are the two agents,
-counted from their own spans, with the golden-set results check_agent pushes.
-"""
+"""Judging an A/B split from Prometheus: per variant, its calls, its failures, its p95 and its golden set."""
 
 import math
 from dataclasses import dataclass

@@ -1,12 +1,5 @@
-"""Push Flink's 5-minute window features to Redis through Feast and to Iceberg with Spark.
+"""Push Flink's 5-minute window features to Redis through Feast and to Iceberg with Spark."""
 
-It runs continuously beside the Flink job. Records are batched because each flush
-is an Iceberg commit: one per record would leave a file per record.
-
-Run from the repo root, with Kafka and the Flink job up. Credentials come from `. infra/vault/env.sh`.
-
-    PYTHONPATH=feature_store/src:src uv run --project feature_store python -m fraudstream_feast.stream_push --repo-path feature_store/feature_repo --max-batches 1
-"""
 
 from __future__ import annotations
 

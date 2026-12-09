@@ -1,13 +1,7 @@
 """Save a trained model, its settings and its scores to MLflow.
 
 Each run also records the Iceberg snapshot id of the data it used. That id lets
-you go from a model version back to the exact rows it was trained on.
-
-Two names point at versions. `models:/fraud-detection/latest` is MLflow's own pointer
-to the newest version, so every new version is `latest` the moment it registers;
-MLflow reserves the name, so nobody can set it by hand. A person starts a new
-version as a canary. The `production` alias moves automatically only when a
-version serves all traffic, so it always names the model actually answering.
+us go from a model version back to the exact rows it was trained on.
 """
 
 from __future__ import annotations

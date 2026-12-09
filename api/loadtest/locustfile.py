@@ -1,13 +1,5 @@
-"""Load test for the inference API. The HTML report is the SLA record.
+"""Load test for the inference API. The HTML report is the SLA record."""
 
-Each user sends one payment a second, so the number of users is the request
-rate. Warm up first: the autoscaler needs about 50 seconds, and a run shorter
-than that measures one overloaded pod.
-
-    cd api && set -a && . ../.env && set +a
-    uv run --group loadtest locust -f loadtest/locustfile.py \
-        --headless -u 50 -r 50 -t 5m --html ../reports/load_test_inference_api.html
-"""
 
 import json
 import os

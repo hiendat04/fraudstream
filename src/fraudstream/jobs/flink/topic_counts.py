@@ -1,15 +1,6 @@
-"""Count the Flink job's output topics and check they balance against the replayed source.
+"""Count the Flink job's output topics and check they balance against the replayed source."""
 
-Every source record ends up in exactly one of the clean, duplicate and invalid
-topics, so their sum must equal the source. Late events and corrections are
-counted alongside. Only committed records are read, the same ones a downstream
-consumer sees.
 
-Run from the repo root, with Kafka up, after the Flink job has caught up:
-
-    PYTHONPATH=src uv run --extra kafka python -m fraudstream.jobs.flink.topic_counts
-    PYTHONPATH=src uv run --extra kafka python -m fraudstream.jobs.flink.topic_counts --suffix _baseline
-"""
 
 from __future__ import annotations
 

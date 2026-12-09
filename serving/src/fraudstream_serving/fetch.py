@@ -1,14 +1,4 @@
-"""Package a registered model into a folder that the serving image copies in.
-
-The model ships inside its image, so a pod starts with it on disk: nothing to
-download at start, no MLflow to reach, and rolling back means running the previous
-image. The folder holds the MLflow model and a card with what the predictor would
-otherwise ask the registry for: the version and the decision threshold.
-
-Run from the repo root:
-
-    MLFLOW_ENABLE_PROXY_MULTIPART_DOWNLOAD=false PYTHONPATH=serving/src uv run --project serving python -m fraudstream_serving.fetch models:/fraud-detection/4 /tmp/model --tracking-uri http://localhost:18085
-"""
+"""Package a registered model into a folder that the serving image copies in."""
 
 from __future__ import annotations
 

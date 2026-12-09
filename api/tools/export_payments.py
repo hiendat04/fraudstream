@@ -1,11 +1,4 @@
-"""Export a sample of the newest week of real payments, as request bodies.
-
-The A/B test replays them, so both model versions see a realistic mix.
-
-Run from the repo root (writes api/tools/payments.jsonl):
-
-    PYTHONPATH=api/src:ml/src uv run --project api --group reference python api/tools/export_payments.py --count 3000
-"""
+"""Export a sample of the newest week of real payments, as request bodies."""
 
 import argparse
 import json

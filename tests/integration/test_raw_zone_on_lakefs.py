@@ -1,6 +1,6 @@
 """DP1's raw-zone steps against a real lakeFS in a throwaway container: branch, generate, check, merge.
 
-Needs Docker; skipped without it. Run with `./cicd/test.sh integration`.
+Needs Docker; skipped without it.
 """
 
 from __future__ import annotations

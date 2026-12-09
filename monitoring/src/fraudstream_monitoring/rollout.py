@@ -1,19 +1,7 @@
-"""Walk a model canary through larger shares of traffic, checking live metrics at every step.
+"""Walk a model canary through larger shares of traffic, checking live metrics at every step."""
 
-Health is checked every check interval and rolls back at once. At the end of a
-step the whole step is judged: pass moves on, fail rolls back, hold stops for a
-person, and too little traffic gets one more step-long look before holding.
-Every change is a commit, so Git always says what the cluster does. A person who
-looked at a hold can accept the difference (--accept-behavior): behavior no longer
-holds, but health still rolls back and too little traffic still holds.
 
-Run from the repo root:
 
-    PYTHONPATH=monitoring/src uv run --project monitoring python -m fraudstream_monitoring.rollout --policy k8s/models/rollout.yaml --manifest k8s/models/fraud-detection.yaml --prometheus-url http://localhost:19090
---roll-back sets the canary to 0% at once, for a person who decided against it.
-Exits 0 promoted, 10 rolled back, 11 stopped without changing the split, 12 held.
-Python itself exits 1 on a crash and 2 on bad arguments, so those mean neither.
-"""
 
 import argparse
 import contextlib

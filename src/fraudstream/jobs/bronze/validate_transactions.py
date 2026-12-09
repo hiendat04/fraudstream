@@ -1,15 +1,4 @@
-"""Check Bronze against the raw CSVs: rows, files, partitions and raw format issues.
-
-It reads both sides itself rather than trusting the ingestion summary.
-
-Run from the repo root. Credentials come from `. infra/vault/env.sh`. Locally:
-
-    PYTHONPATH=src uv run --extra spark --extra storage python -m fraudstream.jobs.bronze.validate_transactions
-
-On the full dataset, inside the Airflow container:
-
-    docker compose exec -w /opt/airflow/project -e MINIO_ACCESS_KEY -e MINIO_SECRET_KEY -e POSTGRES_USER -e POSTGRES_PASSWORD airflow-scheduler python -m fraudstream.jobs.bronze.validate_transactions
-"""
+"""Check Bronze against the raw CSVs: rows, files, partitions and raw format issues."""
 
 from __future__ import annotations
 

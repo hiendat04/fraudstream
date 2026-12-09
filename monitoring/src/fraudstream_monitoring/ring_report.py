@@ -1,9 +1,6 @@
 """How much fraud each model version catches on fraud-ring devices, and everywhere else.
 
 A ring device is one many customers pay from; the generator names them dev_ring_.
-Run from the repo root, on the test window of the newest version's data:
-
-    PYTHONPATH=monitoring/src:api/src:ml/src uv run --project monitoring --group scoring python -m fraudstream_monitoring.ring_report --snapshot <snapshot> --start <validation_end> --end <end_date> --model-version 4 --model-version 5 --tracking-uri http://localhost:18085
 """
 
 from __future__ import annotations

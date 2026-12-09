@@ -1,14 +1,5 @@
 """Post one date window of real rows to the drift detection API, then check its
-answer against the same sums worked out offline.
-
-Both sides call the same compare(), so a difference means the window in Redis
-does not hold what was sent.
-
-Run from the repo root:
-
-    set -a && . ./.env && set +a
-    PYTHONPATH=api/src:ml/src uv run --project api --group reference python api/tools/replay.py --start 2026-06-15 --end 2026-07-01 --reference api/reference/fraud-detection-v2.json
-"""
+answer against the same sums worked out offline."""
 
 import argparse
 import sys

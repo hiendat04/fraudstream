@@ -1,13 +1,4 @@
-"""Generate the raw offline transaction CSVs, with data quality problems planted on purpose.
-
-Run from the repo root. Credentials come from `. infra/vault/env.sh`.
-
-    PYTHONPATH=src uv run --extra storage python -m fraudstream.generators.offline_transactions --workers 6
-
-Inside the Airflow container:
-
-    docker compose exec -w /opt/airflow/project -e MINIO_ACCESS_KEY -e MINIO_SECRET_KEY -e POSTGRES_USER -e POSTGRES_PASSWORD airflow-scheduler python -m fraudstream.generators.offline_transactions --workers 6
-"""
+"""Generate the raw offline transaction CSVs, with data quality problems planted on purpose."""
 
 from __future__ import annotations
 

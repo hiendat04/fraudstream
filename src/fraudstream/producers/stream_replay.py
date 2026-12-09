@@ -1,11 +1,4 @@
-"""Replay the streaming generator's JSONL log to Kafka for the Flink job.
-
-Run from the repo root, with Kafka up (`docker compose up -d kafka kafka-topic-init kafka-ui`):
-
-    PYTHONPATH=src uv run --extra kafka python -m fraudstream.producers.stream_replay --events-per-second 5000
-    PYTHONPATH=src uv run --extra kafka python -m fraudstream.producers.stream_replay --time-mode produced_at --speed-factor 3600
-    PYTHONPATH=src uv run --extra kafka python -m fraudstream.producers.stream_replay --max-events 10000
-"""
+"""Replay the streaming generator's JSONL log to Kafka for the Flink job."""
 
 from __future__ import annotations
 

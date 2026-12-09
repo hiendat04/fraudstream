@@ -1,13 +1,4 @@
-"""What every Spark job shares: its `--spark-conf` and `--retain-ui` flags, and its temp folder.
-
-`--spark-conf KEY=VALUE` keeps a run's settings outside the code.
-
-A baseline run and a tuned run use the same job; only their settings differ. Each
-setting is applied last, after the job's own defaults, so it always wins, and the
-job writes what it applied into its summary.
-
-    PYTHONPATH=src uv run --extra spark --extra storage python -m fraudstream.jobs.silver.transactions --spark-conf spark.sql.adaptive.enabled=false --spark-conf spark.sql.shuffle.partitions=200
-"""
+"""What every Spark job shares: its `--spark-conf` and `--retain-ui` flags, and its temp folder."""
 
 from __future__ import annotations
 

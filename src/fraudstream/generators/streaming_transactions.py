@@ -1,9 +1,4 @@
-"""Generate Kafka-like streaming transaction events with realistic stream problems.
-
-Run from the repo root:
-
-    PYTHONPATH=src uv run python -m fraudstream.generators.streaming_transactions
-"""
+"""Generate Kafka-like streaming transaction events with realistic stream problems."""
 
 from __future__ import annotations
 

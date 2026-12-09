@@ -1,12 +1,5 @@
-"""Materialize offline features into the online store, incrementally.
+"""Materialize offline features into the online store, incrementally."""
 
-A view never materialized before gets one full window first: Feast's own fallback,
-`now - ttl`, can sit after historical data and load nothing.
-
-Run from the repo root. Credentials come from `. infra/vault/env.sh`.
-
-    PYTHONPATH=feature_store/src:src uv run --project feature_store python -m fraudstream_feast.materialize --repo-path feature_store/feature_repo --start-timestamp 2024-07-01T00:00:00 --end-timestamp 2026-07-01T00:00:00
-"""
 
 from __future__ import annotations
 
