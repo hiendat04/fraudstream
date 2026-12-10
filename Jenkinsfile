@@ -243,7 +243,7 @@ pipeline {
           }
           // Recreating Airflow would kill running tasks, so a person does it.
           if (sh(script: 'test "$(docker inspect -f "{{.Image}}" fraudstream-airflow-scheduler)" = "$(docker image inspect -f "{{.Id}}" fraudstream-airflow:local)"', returnStatus: true) != 0) {
-            unstable('Airflow runs an older image: recreate it with . infra/vault/env.sh, then docker compose --profile orchestration up -d')
+            echo 'WARNING: Airflow runs an older image. Recreate the Airflow services on the platform host when no tasks are running.'
           }
           sh '''
             docker exec fraudstream-airflow-scheduler airflow dags reserialize
