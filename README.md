@@ -50,6 +50,10 @@ shared devices carry 28.6% of all fraud, and the model catches 15% of it
 
 ## See it run
 
+Watch a walkthrough of FraudStream running on Google Kubernetes Engine (GKE).
+
+https://github.com/user-attachments/assets/893f8aa1-ad9f-437b-ada8-081e561c004a
+
 An analyst asks the coordinator agent who has to agree before a payment is blocked. It asks
 the risk agent, which finds the rule in the handbook and cites the section it came from:
 
