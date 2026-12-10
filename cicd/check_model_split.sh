@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Send 30 replayed payments through the gateway; the versions answering must match the split.
-#   . infra/vault/env.sh
-#   GATEWAY_ADDRESS=127.0.0.1 ./cicd/check_model_split.sh
+# Compare the versions serving replayed payments with the configured split.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${GATEWAY_USER:?set GATEWAY_USER}" "${GATEWAY_PASSWORD:?set GATEWAY_PASSWORD}"

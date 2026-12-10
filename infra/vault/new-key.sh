@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# Create a key in Vault once: 48 random hex chars at secret/<path>, in field `key` or each field named.
-# Check-and-set 0, so an existing key never changes. Prints made or kept, never the key.
-#   ./infra/vault/new-key.sh llm/benchmark
-#   ./infra/vault/new-key.sh agents/substrate-rustfs access_key secret_key
+# Create a random Vault key once without printing its value.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 path=${1:?usage: new-key.sh <path under secret/> [field]...}

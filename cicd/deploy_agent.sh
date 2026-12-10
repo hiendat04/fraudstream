@@ -1,13 +1,7 @@
 #!/usr/bin/env bash
-# Deploy one agent, gated by its eval questions (AGENT_EVALS=skip to skip).
-# Registers the prompt in MLflow as `candidate`, applies the agent, waits for its golden snapshot, runs the evals.
-# Pass: promote to production and publish to agentregistry.
-# Fail: roll back to the production prompt (the agent from ROLLBACK_COMMIT if it has it) and exit 1.
-#   ./cicd/deploy_agent.sh coordinator-agent                                     in Jenkins
-#   MLFLOW_TRACKING_URI=http://localhost:18085 ./cicd/deploy_agent.sh context-agent   by hand
+# Deploy the candidate prompt, then promote or roll back based on evals.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# --context on every call: another script may be rewriting the kubeconfig.
 . k8s/cluster.sh
 kubectl() { command kubectl --context "$CONTEXT" "$@"; }
 prompts() { (cd agents && PYTHONPATH=src MLFLOW_TRACKING_URI=${MLFLOW_TRACKING_URI:-http://localhost:18085} uv run python -m fraudstream_agents.prompts "$@"); }
@@ -19,19 +13,19 @@ case "$agent" in
   *) echo "usage: $0 context-agent|risk-agent|coordinator-agent" >&2; exit 2 ;;
 esac
 
-# kagent copies the ConfigMap's prompt into the agent's config.
+# kagent embeds the ConfigMap prompt in the agent config.
 config_written() {
   [ "$(kubectl -n kagent get secret "$agent" -o jsonpath='{.data.config\.json}' | base64 -d | jq -r .instruction)" \
     = "$(kubectl -n kagent get configmap "$agent-prompt" -o json | jq -r '.data["system-message"]')" ]
 }
 
-# The template kagent made for this SandboxAgent generation, with its golden snapshot.
+# Find the template and snapshot for the current generation.
 golden_ready() {
   kubectl -n kagent get actortemplates -l "kagent.dev/sandbox-agent=$agent" -o json |
     jq -e --arg generation "$1" '.items[] | select(.metadata.annotations["kagent.dev/desired-generation"] == $generation and .status.phase == "Ready")' >/dev/null
 }
 
-# Wait until kagent has reconciled the agent and its prompt, then for the golden snapshot.
+# Wait for prompt reconciliation and the golden snapshot.
 rolled() {
   local generation
   generation=$(kubectl -n kagent get sandboxagent "$agent" -o jsonpath='{.metadata.generation}') || return 1
@@ -44,7 +38,6 @@ rolled() {
   return 1
 }
 
-# errexit is off in a function called before ||, so each step reports its own failure.
 deploy_and_check() {
   echo "==> $agent, running the candidate"
   prompts render "$agent" --alias candidate | kubectl apply -f - >/dev/null || return 1
@@ -64,7 +57,7 @@ rollback() {
   if [ -n "${ROLLBACK_COMMIT:-}" ] && git cat-file -e "$ROLLBACK_COMMIT:k8s/agents/$agent.yaml" 2>/dev/null; then
     git show "$ROLLBACK_COMMIT:k8s/agents/$agent.yaml" | ./k8s/agents/apply.sh "$agent"
   else
-    # The agent as applied, but on the production prompt's version.
+    # Restore the agent with the production prompt version.
     ./k8s/agents/apply.sh "$agent" < "k8s/agents/$agent.yaml"
   fi
   rolled || true
@@ -75,12 +68,12 @@ rollback() {
 
 if [ -n "$specialist" ]; then
   echo "==> $agent's MCP key"
-  # Synced from Vault by k8s/agents/secrets.yaml; the agent can't start without it.
+  # The agent needs its Vault-synced Secret to start.
   kubectl -n kagent wait externalsecret "mcp-key-$agent" --for=condition=Ready --timeout=2m >/dev/null
 fi
 
 if [ "$agent" = coordinator-agent ]; then
-  # shortcut: the coordinator was an Agent with pods; drop this once every cluster runs it sandboxed.
+  # Drop the legacy coordinator cleanup after all clusters use sandboxes.
   kubectl -n kagent delete scaledobject/coordinator-agent agent/coordinator-agent --ignore-not-found --wait >/dev/null
 fi
 

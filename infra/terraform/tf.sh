@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Run Terraform for one dev stack, with settings from .env and state in the project's bucket.
-#   ./infra/terraform/tf.sh network plan
-#   ./infra/terraform/tf.sh gke apply -auto-approve
+# Run Terraform for one stack using .env and the remote state GCS bucket.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"

@@ -1,14 +1,11 @@
 #!/usr/bin/env bash
-# Install the LLM platform: Gateway API and Inference Extension CRDs, agentgateway, the model cache,
-# llama.cpp servers, an llm-d picker per model, and the Gateway with its models and policy. Safe to rerun.
-#   ./k8s/llm/install.sh
+# Install the LLM gateway, model cache, llama.cpp servers, and endpoint pickers.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 source k8s/versions.sh
 . k8s/cluster.sh
 kubectl config use-context "$CONTEXT" >/dev/null
 
-# CRDs separately: Helm installs them once and never updates them.
 echo "==> Gateway API and Inference Extension CRDs"
 kubectl apply --server-side -f \
   "https://github.com/kubernetes-sigs/gateway-api/releases/download/${GATEWAY_API_VERSION}/standard-install.yaml" >/dev/null
@@ -24,7 +21,7 @@ helm upgrade --install agentgateway oci://cr.agentgateway.dev/charts/agentgatewa
 
 echo "==> model cache (first run downloads about 6 GB)"
 kubectl create namespace llm --dry-run=client -o yaml | kubectl apply -f - >/dev/null
-# A finished Job can't change, so replace it each run; it skips files it already has.
+# Replace the immutable job and reuse cached models.
 kubectl -n llm delete job fetch-models --ignore-not-found >/dev/null
 kubectl apply -f k8s/llm/models/fetch.yaml >/dev/null
 kubectl -n llm wait --for=condition=complete job/fetch-models --timeout=45m
@@ -34,7 +31,7 @@ echo "==> model servers"
   | with_gke_requests k8s/gke/requests/llm-models.yaml | kubectl apply -f - >/dev/null
 kubectl -n llm rollout status deploy/qwen3-4b --timeout=10m
 
-# One endpoint picker and InferencePool per model, named after the model.
+# Give each model a picker and an InferencePool.
 echo "==> llm-d endpoint pickers ${LLMD_ROUTER_VERSION}"
 for pool in qwen3-4b qwen3-1-7b; do
   helm upgrade --install "$pool" oci://ghcr.io/llm-d/charts/llm-d-router-gateway \
@@ -45,7 +42,6 @@ for pool in qwen3-4b qwen3-1-7b; do
     --wait --timeout 5m >/dev/null
 done
 
-# Keys are made once per consumer in Vault. External Secrets syncs them and the gateway's key-hash list.
 echo "==> API keys"
 for consumer in benchmark agents risk-agent-b; do ./infra/vault/new-key.sh "llm/$consumer"; done
 kubectl apply -f k8s/llm/secrets.yaml >/dev/null

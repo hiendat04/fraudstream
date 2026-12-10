@@ -5,7 +5,6 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export UV_CACHE_DIR="${UV_CACHE_DIR:-/tmp/fraudstream-datahub-uv-cache}"
 export FRAUDSTREAM_POSTGRES_HOST_PORT="${FRAUDSTREAM_POSTGRES_HOST_PORT:-localhost:5432}"
 export FRAUDSTREAM_POSTGRES_DATABASE="${FRAUDSTREAM_POSTGRES_DATABASE:-fraudstream}"
-# Login from Vault unless set; needs `vault login -method=userpass username=operator`.
 export VAULT_ADDR="${VAULT_ADDR:-https://localhost:8200}" VAULT_CACERT="${VAULT_CACERT:-${ROOT_DIR}/infra/vault/tls/ca.crt}"
 : "${FRAUDSTREAM_POSTGRES_USER:=$(vault kv get -mount=secret -field=login platform/postgres)}"
 : "${FRAUDSTREAM_POSTGRES_PASSWORD:=$(vault kv get -mount=secret -field=password platform/postgres)}"

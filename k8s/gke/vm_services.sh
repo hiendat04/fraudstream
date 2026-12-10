@@ -1,17 +1,12 @@
 #!/usr/bin/env bash
-# Print a Service and EndpointSlice per VM store and namespace, so GKE pods reach the VM by the kind names.
-# A selector-less Service points at the VM's IP and Compose's host port. Same port: headless, so pods get no
-# <NAME>_PORT variables overriding POSTGRES_PORT, REDIS_PORT and MINIO_PORT.
-# UIs are only mapped in fraudstream-apis, for NGINX (k8s/gke/vm-ingress.yaml).
-#   k8s/gke/vm_services.sh VM_IP [NAMESPACE...] | kubectl apply -f -
+# Map VM stores and UIs to Kubernetes Services and EndpointSlices.
 set -euo pipefail
 vm_ip=${1:?usage: $0 VM_IP [NAMESPACE...]}
 shift
-# Namespaces whose pods use a VM store. vault: External Secrets' controller; default: bootstrap.sh's lakehouse probe.
 NAMESPACES=(default external-secrets fraudstream-apis kserve-models kubeflow)
 [ $# -gt 0 ] || set -- "${NAMESPACES[@]}"
 
-# name, port pods use, port published on the VM (docker-compose.cloud.yml).
+# name, pod-facing port, and VM port.
 stores=$(cat <<'EOF'
 postgres 5432 5432
 pgvector 5432 15432
@@ -25,7 +20,7 @@ trino 8080 18082
 lakefs 8000 18000
 EOF
 )
-# NGINX finds no address when the ports differ, so each UI uses its host port.
+# Use the VM's UI ports so NGINX can resolve the endpoints.
 uis=$(cat <<'EOF'
 airflow 18081 18081
 jenkins 18086 18086

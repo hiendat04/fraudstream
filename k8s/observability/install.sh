@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Install the observability stack into its own namespace, every UI behind the gateway. Safe to rerun.
-#   ./k8s/observability/install.sh
+# Install observability and route its UIs through the gateway.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . k8s/versions.sh

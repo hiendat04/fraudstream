@@ -1,15 +1,12 @@
 #!/usr/bin/env bash
-# Start Vault if needed, then unseal it with the key in ~/.fraudstream/vault-init.json.
-# Vault seals itself whenever its container restarts.
-#   ./infra/vault/unseal.sh
+# Start Vault if needed and unseal it with the saved key.
 set -euo pipefail
 cd "$(dirname "$0")"
 : "${VAULT_ADDR:=https://localhost:8200}" "${VAULT_CACERT:=$PWD/tls/ca.crt}"
 export VAULT_ADDR VAULT_CACERT
 
-# Vault's own Compose file, which needs no secret; the other services aren't orphans.
+# Start Vault with its standalone Compose file.
 COMPOSE_IGNORE_ORPHANS=1 docker compose -f compose.yml up -d --quiet-pull
-# vault status exits 1 until the server answers, 2 while it is sealed.
 for _ in $(seq 30); do
   status=0; vault status >/dev/null 2>&1 || status=$?
   [ "$status" = 1 ] || break

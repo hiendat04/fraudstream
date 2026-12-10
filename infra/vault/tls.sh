@@ -1,15 +1,11 @@
 #!/usr/bin/env bash
-# Create Vault's own CA and server certificate in infra/vault/tls/. Vault starts before the cluster's
-# cert-manager, so it can't use the cluster's local CA. Does nothing if the cert exists.
-#   ./infra/vault/tls.sh
+# Issue Vault's own CA and certificate because it starts before cert-manager.
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p tls
 cd tls
-# Python 3.13 and later refuse a CA without key usage.
 CA_USAGE="keyUsage=critical,keyCertSign,cRLSign"
 
-# Re-issue a CA made without it from the same key and name, so every existing copy keeps working.
 if [ -f ca.crt ] && ! openssl x509 -in ca.crt -noout -ext keyUsage 2>/dev/null | grep -q "Certificate Sign"; then
   openssl req -x509 -new -key ca.key -days 3650 -subj "/CN=FraudStream Vault CA" -addext "$CA_USAGE" -out ca.crt 2>/dev/null
   echo "re-issued: infra/vault/tls/ca.crt, with key usage"

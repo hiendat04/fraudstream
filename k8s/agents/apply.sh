@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Apply an agent's YAML from stdin. A SandboxAgent also gets PROMPT_VERSION from its ConfigMap,
-# so a new prompt makes a new template with a fresh golden snapshot.
-#   ./k8s/agents/apply.sh context-agent < k8s/agents/context-agent.yaml
+# Apply agent YAML from stdin and refresh the sandbox snapshot for a new prompt.
 set -euo pipefail
 
 . "$(dirname "$0")/../cluster.sh"

@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# Install External Secrets and connect the cluster to Vault: Vault's CA, the ServiceAccount Vault
-# checks tokens with, and Vault's Kubernetes auth. Each namespace's secrets.yaml adds its own store.
-# Safe to rerun, also after recreating the cluster.
-#   ./k8s/secrets/install.sh
+# Install External Secrets and configure Vault auth for the cluster.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 source k8s/versions.sh

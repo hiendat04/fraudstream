@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# Judge the LLM split or the risk agent's from one Prometheus window: a row per variant, then the verdict.
-#   ./k8s/agents/ab-testing-report.sh llm [30m]
-#   ./k8s/agents/ab-testing-report.sh agent 2h
-# Exits 0 on pass, 10 on fail and 12 when the candidate has too few calls to say.
+# Evaluate the LLM or agent split for a Prometheus window.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . k8s/cluster.sh

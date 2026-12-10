@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# Bring the VM's Vault up to date with the local one, over an SSH tunnel: every policy, and every
-# secret added locally since the VM's Vault was restored. A secret the VM already has is never
-# overwritten, so keys made on the VM stay.
-#   ./infra/vault/to-cloud.sh
+# Sync policies and missing secrets to the VM's Vault over SSH.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . k8s/gke/env.sh

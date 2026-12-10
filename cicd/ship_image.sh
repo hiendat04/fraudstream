@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Make a locally built image available to the cluster: load it into kind, or push it to Artifact Registry.
-#   ./cicd/ship_image.sh fraudstream-inference:9f789a7
+# Load a local image into kind or push it to Artifact Registry.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . k8s/cluster.sh
@@ -11,10 +10,8 @@ if [ "$FRAUDSTREAM_CLUSTER" = kind ]; then
   exit 0
 fi
 
-# A name already in the registry is pushed as it is.
 remote=$(image "${built#"$IMAGE_REGISTRY/"}")
 [ "$remote" = "$built" ] || docker tag "$built" "$remote"
-# The token goes from the metadata server straight into docker login's stdin.
 curl -sf -H 'Metadata-Flavor: Google' \
   http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token \
   | sed -E 's/.*"access_token":"([^"]+)".*/\1/' \

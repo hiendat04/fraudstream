@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
-# Run one guidellm goodput search against the LLM gateway from inside the cluster; print the summary, save the report.
-# The workload and SLA are fixed in bench/job.yaml so runs compare. A fixed concurrency can replace the search.
-#   ./k8s/llm/bench.sh <label> [model] [prefixes] [profile]
-#   ./k8s/llm/bench.sh 0-baseline
-#   ./k8s/llm/bench.sh 2-two-slots qwen3-4b 1 kind=concurrent,streams=2
-#   ./k8s/llm/bench.sh 5-routing-pool qwen3-1.7b 4
+# Benchmark LLM gateway goodput with the workload in bench/job.yaml.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 source k8s/versions.sh
@@ -19,7 +14,6 @@ kubectl -n llm delete job "$job" --ignore-not-found >/dev/null
 sed -e "s#__JOB__#$job#" -e "s#__MODEL__#$model#" -e "s#__PREFIXES__#$prefixes#" \
   -e "s#__PROFILE__#$profile#" -e "s#__IMAGE__#$GUIDELLM_IMAGE#" k8s/llm/bench/job.yaml | kubectl apply -f - >/dev/null
 echo "==> $job: $model, $prefixes shared prefix(es), $profile; takes 15-40 minutes"
-# Wait for either outcome, or a failed Job sits out the whole timeout.
 until kubectl -n llm get job "$job" -o jsonpath='{.status.conditions[?(@.status=="True")].type}' \
   | grep -qE 'Complete|Failed'; do sleep 15; done
 if ! kubectl -n llm get job "$job" -o jsonpath='{.status.conditions[?(@.status=="True")].type}' | grep -q Complete; then

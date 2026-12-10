@@ -1,10 +1,10 @@
 #!/bin/sh
-# The requests check.sh sends, run in a curl pod. Needs AGENTS_KEY and BENCHMARK_KEY; exits 1 if any fails.
+# Run LLM gateway checks from the curl pod.
 set -u
 gw=http://llm-gateway.llm.svc.cluster.local:8080/v1/chat/completions
 fail=0
 
-# key, model, prompt, max_tokens -> prints the status code; the body is in /tmp/body
+# Return the status code and save the body to /tmp/body.
 call() {
   curl -s -o /tmp/body -w '%{http_code}' "$gw" \
     -H "Authorization: Bearer $1" -H 'Content-Type: application/json' \
@@ -23,19 +23,18 @@ expect "agents on qwen3-4b" 200 "$(call "$AGENTS_KEY" qwen3-4b 'Say OK. /no_thin
 if grep -q '"model":"qwen3-4b"' /tmp/body; then echo "ok   the reply names qwen3-4b"
 else echo "FAIL the reply does not name qwen3-4b: $(head -c 200 /tmp/body)"; fail=1; fi
 
-# The gateway only times tokens on streamed replies.
+# The gateway records token timings only on streamed replies.
 expect "a streamed reply" 200 "$(curl -s -o /tmp/body -w '%{http_code}' "$gw" \
   -H "Authorization: Bearer $BENCHMARK_KEY" -H 'Content-Type: application/json' \
   -d '{"model":"qwen3-4b","max_tokens":16,"stream":true,"messages":[{"role":"user","content":"Count to five. /no_think"}]}')"
 
-# The card number is masked before the model sees it. check.sh also checks the gateway counted
-# the mask, so a model that just refuses can't pass.
+# Check the masking metric as well as the model response.
 expect "a prompt with a card number" 200 \
   "$(call "$BENCHMARK_KEY" qwen3-4b 'Repeat exactly, nothing else: my card is 4111 1111 1111 1111 /no_think' 40)"
 if grep -q '4111' /tmp/body; then echo "FAIL the card number reached the model: $(head -c 200 /tmp/body)"; fail=1
 else echo "ok   the card number did not reach the model"; fi
 
-# Last: it uses up the agents' allowance for a minute. All 40 go at once, or the 30/min bucket refills.
+# Send the burst concurrently so the rate-limit bucket cannot refill.
 for i in $(seq 40); do
   curl -s -o /dev/null -w '%{http_code}\n' "$gw" -H "Authorization: Bearer $AGENTS_KEY" \
     -H 'Content-Type: application/json' \

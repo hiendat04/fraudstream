@@ -1,8 +1,4 @@
-# Sourced by every script that talks to a cluster: kind or gke, and the names that differ.
-# POSIX sh, so the Jenkinsfile's sh steps can source it too.
-#   ./k8s/llm/check.sh
-#   FRAUDSTREAM_CLUSTER=gke FRAUDSTREAM_DOMAIN=<gateway ip>.sslip.io \
-#   FRAUDSTREAM_IMAGE_REGISTRY=<repository url> ./k8s/llm/check.sh
+# Share cluster settings with Bash scripts and Jenkins POSIX sh steps.
 FRAUDSTREAM_CLUSTER=${FRAUDSTREAM_CLUSTER:-kind}
 case "$FRAUDSTREAM_CLUSTER" in
   kind)
@@ -22,18 +18,12 @@ case "$FRAUDSTREAM_CLUSTER" in
 esac
 export FRAUDSTREAM_CLUSTER CONTEXT DOMAIN IMAGE_REGISTRY
 
-# A manifest's gateway names, written for local, rewritten for this cluster.
 render() { sed "s/fraudstream\.localhost/$DOMAIN/g" "$1"; }
 
-# An image repository on this cluster: the local name on kind, the registry's on gke.
 image() { echo "${IMAGE_REGISTRY:+$IMAGE_REGISTRY/}$1"; }
 
-# GKE's two nodes have 4 vCPU but the charts reserve ~7, so gke installs add smaller requests from k8s/gke/requests/.
-# The arguments on gke, nothing on kind, as in:  helm upgrade ... $(on_gke --values <file>)
 on_gke() { if [ "$FRAUDSTREAM_CLUSTER" = gke ]; then echo "$@"; fi; }
 
-# The manifest on stdin, with the patches in the file named on gke, as is on kind.
-#   curl -sfL <url> | with_gke_requests k8s/gke/requests/keda.yaml | kubectl apply -f -
 with_gke_requests() {
   if [ "$FRAUDSTREAM_CLUSTER" != gke ]; then cat; return; fi
   _patched=$(mktemp -d)

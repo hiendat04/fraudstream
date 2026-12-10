@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
-# Publish the agents and MCP servers in k8s/agents/registry.yaml to agentregistry with arctl
-# (downloaded once, checksum verified). Safe to rerun.
-#   ./k8s/agents/publish.sh
+# Publish agents and MCP servers to Agent Registry with verified arctl.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 source k8s/versions.sh
-# --context on every call: another script may be rewriting the kubeconfig.
 . k8s/cluster.sh
 kubectl() { command kubectl --context "$CONTEXT" "$@"; }
 
@@ -22,7 +19,6 @@ if [ ! -x "$arctl" ]; then
 fi
 
 echo "==> the registry records"
-# Kill the binary, not a function: a function runs in a subshell and can leave kubectl listening.
 command kubectl --context "$CONTEXT" -n agentregistry port-forward svc/agentregistry 18121:12121 >/dev/null &
 forward=$!
 trap 'kill $forward 2>/dev/null' EXIT

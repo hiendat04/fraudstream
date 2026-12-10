@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# Replace a gateway key in Vault with a new random one. External Secrets syncs it within a minute,
-# then the old key stops working. Check-and-set on the current version, so two rotations can't both win.
-# The old version stays in Vault's history.
-#   ./infra/vault/rotate-key.sh a2a/a2a-check
+# Rotate a gateway key with a version check and keep the old Vault version.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 path=${1:?usage: rotate-key.sh <path under secret/>}

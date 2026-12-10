@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Trigger one Airflow DAG run and wait; exit 0 only on success. Jenkins runs it after a deploy.
-#   ./cicd/run_dag.sh fraudstream_rag_index [timeout_seconds]
+# Trigger an Airflow DAG and wait for success.
 set -euo pipefail
 
 dag=$1
@@ -8,7 +7,7 @@ timeout=${2:-1800}
 run_id="ci-$(date -u +%Y%m%dT%H%M%S)"
 airflow() { docker exec fraudstream-airflow-scheduler airflow "$@"; }
 
-# A paused DAG keeps a triggered run queued forever.
+# Unpause the DAG so Airflow can schedule the run.
 airflow dags unpause "$dag" > /dev/null
 airflow dags trigger "$dag" --run-id "$run_id" > /dev/null
 echo "triggered $dag run $run_id"

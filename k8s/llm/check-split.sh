@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Send one-token requests to fraud-detection-llm and count which version answered, next to the live weights.
-# The candidate's server must be up. Exits 1 on a non-200, or if a weighted version never answers.
-#   ./k8s/llm/check-split.sh [requests]
+# Compare responses with live gateway weights for the LLM split.
 set -euo pipefail
 
 . "$(dirname "$0")/../cluster.sh"
@@ -16,7 +14,7 @@ forward=$!
 trap 'kill $forward 2>/dev/null; wait $forward 2>/dev/null || true; rm -f "$body"' EXIT
 sleep 2
 
-# Each target names an AgentgatewayModel; its answers carry that model's own name.
+# Identify each response by its AgentgatewayModel name.
 weights=$(kubectl -n llm get agentgatewaymodel fraud-detection-llm -o json | jq -r '.spec.virtualModel.weighted.targets[] | "\(.modelRef.name) \(.weight // 1)"' |
   while read -r target weight; do
     echo "$(kubectl -n llm get agentgatewaymodel "$target" -o jsonpath='{.spec.match.model}') $weight"

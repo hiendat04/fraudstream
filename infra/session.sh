@@ -1,11 +1,5 @@
 #!/usr/bin/env bash
-# Start or stop a cloud session.
-#   up      build the whole platform on GCP, on a new gateway IP
-#   pause   stop what bills by the hour, keep the disks
-#   resume  bring it all back as it was
-#   down    remove the session, its network, gateway IP and disks, then check nothing's left
-# The registry, state bucket and budget always stay.
-#   ./infra/session.sh up | pause | resume | down | leftovers
+# Manage the GCP session while keeping the registry, state bucket, and budget.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a
@@ -14,7 +8,7 @@ export VAULT_ADDR VAULT_CACERT
 tf=infra/terraform/tf.sh
 
 preflight() {
-  # Ansible and the deploy read the cloud passwords from Vault.
+  # Load Vault credentials for Ansible and deployment.
   vault token lookup >/dev/null 2>&1 \
     || { echo "vault is sealed or you are not logged in: ./infra/vault/unseal.sh, then vault login -method=userpass username=operator" >&2; exit 1; }
   command -v gke-gcloud-auth-plugin >/dev/null \
@@ -31,7 +25,7 @@ up() {
   (cd infra/ansible && ansible-galaxy collection install -r requirements.yml >/dev/null && no_proxy='*' ansible-playbook site.yml)
   ./infra/vault/to-cloud.sh
   ./k8s/gke/up.sh
-  # A new cluster has a new CA and token, which Jenkins on the VM deploys with.
+  # Refresh Jenkins credentials after recreating the cluster.
   FRAUDSTREAM_CLUSTER=gke ./cicd/jenkins/kubeconfig.sh
   kubectl config use-context kind-fraudstream >/dev/null 2>&1 || true
   gateway_ip=$("$tf" network output -raw gateway_ip)
@@ -39,7 +33,6 @@ up() {
   echo "point the GitHub webhook at https://jenkins.$gateway_ip.sslip.io/github-webhook/"
 }
 
-# NGINX's load balancer bills by the hour even with no nodes behind it.
 release_gateway() {
   . k8s/gke/env.sh
   helm --kube-context "$CONTEXT" uninstall nginx-ingress -n nginx-ingress --wait 2>/dev/null || true
@@ -52,8 +45,7 @@ release_gateway() {
 
 pause() {
   release_gateway
-  # Knative's and Kourier's disruption budgets block evictions with one pod each, so GKE's drain
-  # would wait an hour per resize. Deleting the pods skips that; the budgets stay.
+  # Remove pods before resizing to bypass single-replica disruption budgets.
   kubectl drain --selector cloud.google.com/gke-nodepool=default --ignore-daemonsets \
     --delete-emptydir-data --disable-eviction --force --timeout=10m
   "$tf" gke apply -auto-approve -input=false -var paused=true
@@ -64,9 +56,9 @@ pause() {
 
 resume() {
   "$tf" platform-vm apply -auto-approve -input=false
-  # A restarted VM gets a new external IP; refresh so Ansible and env.sh connect to it.
+  # Refresh the VM address before Ansible connects.
   "$tf" platform-vm apply -refresh-only -auto-approve -input=false
-  # Unseal the VM's Vault (a restart seals it) and start the platform.
+  # Unseal Vault after the VM restarts.
   (cd infra/ansible && no_proxy='*' ansible-playbook site.yml)
   ./infra/vault/to-cloud.sh
   "$tf" gke apply -auto-approve -input=false
@@ -74,7 +66,7 @@ resume() {
   for _ in $(seq 60); do [ "$(kubectl get nodes -o name | wc -l)" -ge 2 ] && break; sleep 10; done
   kubectl wait node --all --for=condition=Ready --timeout=10m
   kubectl -n kube-system rollout status deploy/konnectivity-agent --timeout=10m
-  # NGINX back on the gateway IP, and Agent Substrate's Valkey on the pods' new IPs.
+  # Restore the gateway and refresh Valkey pod addresses.
   ./k8s/gke/up.sh
   kubectl config use-context kind-fraudstream >/dev/null 2>&1 || true
 }
@@ -85,8 +77,7 @@ down() {
   fi
   "$tf" platform-vm destroy -auto-approve -input=false
   "$tf" gke destroy -auto-approve -input=false
-  # GKE leaves its volume disks and a health-check firewall rule behind, which block deleting the network.
-  # Every pvc- disk here is one of those, and with the cluster gone none is attached.
+  # Delete detached GKE volumes and the firewall rule before removing the network.
   disks=$(gcloud compute disks list --project "$GCP_PROJECT" --filter='name~^pvc-' --format='value(name)')
   [ -z "$disks" ] || gcloud compute disks delete $disks --zone "$GCP_ZONE" --project "$GCP_PROJECT" --quiet
   rules=$(gcloud compute firewall-rules list --project "$GCP_PROJECT" \
@@ -98,8 +89,7 @@ down() {
   leftovers
 }
 
-# After a pause, the stopped VM, disks, node-less cluster and gateway IP show as "paused" (only the IP
-# bills, ~$0.01/h). Anything running, or left after down, shows as LEFT.
+# Report resources left running or kept during a pause.
 leftovers() {
   found=0
   list() { gcloud $1 list --project "$GCP_PROJECT" --format='value(name)' ${2:+--filter="$2"} 2>/dev/null \

@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Wait until an API behind the gateway reports the version it was just deployed as.
-#   ./cicd/wait_for_version.sh inference.fraudstream.localhost 9f789a7
-# Needs GATEWAY_USER and GATEWAY_PASSWORD; add GATEWAY_ADDRESS=127.0.0.1 when run locally.
+# Wait for the deployed API version to serve through the gateway.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . cicd/gateway.sh
@@ -10,7 +8,7 @@ host=$1
 expected=$2
 
 answer=""
-# The new pod is Ready before NGINX drops the old one.
+# NGINX may still route to the old pod after the new one is Ready.
 for _ in $(seq 30); do
   answer=$(gateway_curl -s -o /dev/null --max-time 5 -w '%{http_code} %header{x-app-version}' \
     -u "$GATEWAY_USER:$GATEWAY_PASSWORD" "https://$host/livez" || true)

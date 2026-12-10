@@ -1,6 +1,5 @@
 #!/bin/sh
-# Indexes and the payment stream, created once. Memgraph keeps both across restarts,
-# and an --init-file that recreates the stream crashes it on the next start.
+# Memgraph persists the stream, so recreating it on restart fails.
 set -eu
 run() { echo "$1" | mgconsole --host memgraph --port 7687; }
 

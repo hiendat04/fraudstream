@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-# Copy every secret in use into Vault, once: the stores' and CI's from .env, the gateway login and the
-# LLM, MCP and A2A keys from the cluster. Existing paths are kept (check-and-set 0), so rerunning changes nothing.
-# On a new machine the passwords and keys are generated; only the GitHub token can't be, so it's reported
-# and the script exits 1. Runs as operator; never prints a value.
-#   ./infra/vault/seed.sh
+# Seed missing Vault secrets without overwriting or printing existing values.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 : "${VAULT_ADDR:=https://localhost:8200}" "${VAULT_CACERT:=$PWD/infra/vault/tls/ca.crt}"
@@ -15,10 +11,9 @@ kubectl() { command kubectl --context "$CONTEXT" "$@"; }
 random_key() { openssl rand -hex 24; }
 
 missing=0
-# Empty when the cluster is down, so the caller makes a new key instead of failing.
+# Fall back to a new key when the cluster is down.
 secret() { kubectl -n "$1" get secret "$2" -o jsonpath="{.data.$3}" 2>/dev/null | base64 -d || true; }
 
-# put <path> <json fields>: write only if new; body from stdin, token from a file descriptor.
 put() {
   if vault kv metadata get -mount=secret "$1" >/dev/null 2>&1; then
     echo "  kept  $1"
@@ -33,20 +28,17 @@ put() {
 }
 
 echo "==> the stores, the gateway and CI"
-# A new machine's stores start with whatever is made here.
 : "${POSTGRES_DB:=fraudstream}" "${POSTGRES_USER:=fraudstream}" "${POSTGRES_PASSWORD:=$(random_key)}"
 : "${MINIO_ACCESS_KEY:=fraudstream}" "${MINIO_SECRET_KEY:=$(random_key)}"
 : "${PGVECTOR_USER:=llm}" "${PGVECTOR_PASSWORD:=$(random_key)}" "${GATEWAY_USER:=fraudstream}"
 : "${JENKINS_ADMIN_PASSWORD:=$(random_key)}" "${CLOUD_POSTGRES_PASSWORD:=$(random_key)}"
 export POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD MINIO_ACCESS_KEY MINIO_SECRET_KEY PGVECTOR_USER \
   PGVECTOR_PASSWORD GATEWAY_USER JENKINS_ADMIN_PASSWORD CLOUD_POSTGRES_PASSWORD
-# Values reach jq through its environment (env.NAME), never as arguments.
 put platform/postgres "$(jq -n '{conn_type: "postgres", host: "postgres", port: "5432",
   schema: env.POSTGRES_DB, login: env.POSTGRES_USER, password: env.POSTGRES_PASSWORD}')"
 put platform/minio "$(jq -n '{conn_type: "aws", login: env.MINIO_ACCESS_KEY, password: env.MINIO_SECRET_KEY}')"
 put platform/pgvector "$(jq -n '{conn_type: "postgres", host: "pgvector", port: "5432", schema: "llm",
   login: env.PGVECTOR_USER, password: env.PGVECTOR_PASSWORD}')"
-# .env may leave it empty; the cluster's Grafana login is the gateway's.
 GATEWAY_PASSWORD=${GATEWAY_PASSWORD:-$(secret observability grafana-admin admin-password)}
 GATEWAY_PASSWORD=${GATEWAY_PASSWORD:-$(random_key)}
 HTPASSWD="$GATEWAY_USER:$(printf %s "$GATEWAY_PASSWORD" | openssl passwd -apr1 -stdin)"
@@ -64,7 +56,6 @@ put compose/airflow "$(jq -n '{fernet_key: env.AIRFLOW_FERNET_KEY, jwt_secret: e
   api_secret_key: env.AIRFLOW_API_SECRET_KEY}')"
 put cloud/postgres "$(jq -n '{password: env.CLOUD_POSTGRES_PASSWORD}')"
 
-# lakeFS admin keys, AWS-shaped because its S3 gateway is called with them.
 : "${LAKEFS_ACCESS_KEY:=AKIA$(openssl rand -hex 8 | tr a-f A-F)}" "${LAKEFS_SECRET_KEY:=$(random_key)}"
 : "${LAKEFS_ENCRYPT_KEY:=$(random_key)}"
 export LAKEFS_ACCESS_KEY LAKEFS_SECRET_KEY LAKEFS_ENCRYPT_KEY
@@ -73,7 +64,6 @@ put platform/lakefs "$(jq -n '{conn_type: "aws", host: "http://lakefs:8000",
 put compose/lakefs "$(jq -n '{encrypt_key: env.LAKEFS_ENCRYPT_KEY}')"
 
 echo "==> the LLM, MCP and A2A keys"
-# key_from <namespace> <secret> <field>: the cluster's key, or a new one.
 key_from() { KEY=$(secret "$1" "$2" "$3"); KEY=${KEY#Bearer }; KEY=${KEY:-$(random_key)}; export KEY; }
 for consumer in benchmark agents risk-agent-b; do
   key_from llm "llm-key-$consumer" key

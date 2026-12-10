@@ -1,11 +1,6 @@
 #!/usr/bin/env bash
-# Print the agent fleet as one table: workers ready and wanted, actors by status, start times
-# (golden snapshot, worker, warm session) and worker memory against a pod per session.
-# Reads through the API server, so no port-forwards. --html writes a page instead.
-#   ./k8s/agents/fleet.sh
-#   ./k8s/agents/fleet.sh --html fleet.html
+# Report sandbox workers, actor states, startup times, and memory.
 set -euo pipefail
-# --context on every call: another script may be rewriting the kubeconfig.
 . "$(dirname "$0")/../cluster.sh"
 kubectl() { command kubectl --context "$CONTEXT" "$@"; }
 
@@ -15,16 +10,13 @@ case "${1:-}" in
   *) echo "usage: $0 [--html file]" >&2; exit 2 ;;
 esac
 
-# Memory one agent pod used when measured, in MiB.
 pod_low=7 pod_high=15
 prom=/api/v1/namespaces/observability/services/kps-prometheus:9090/proxy/api/v1/query
 promql() { kubectl get --raw "$prom?query=$(jq -rn --arg q "$1" '$q|@uri')" | jq -r '.data.result[0].value[1] // "nan"'; }
-# Creation to Ready, in seconds, of the newest item of a list on stdin.
 started() { jq -r '.items | max_by(.metadata.creationTimestamp) | [(.status.conditions[] | select(.type == "Ready") | .lastTransitionTime | fromdate) - (.metadata.creationTimestamp | fromdate)] | .[0]'; }
 section() {
   if [ -z "$out" ]; then echo "==> $1"; else printf '<tr><th colspan="2">%s</th></tr>\n' "$1"; fi
 }
-# A label and its value; in the page the value is coloured by tone: ok, warn or idle (also nan).
 row() {
   if [ -z "$out" ]; then printf '  %-44s %s\n' "$1" "$2"; return; fi
   local tone=${3:-}
@@ -80,7 +72,6 @@ for agent in coordinator-agent context-agent risk-agent; do
   row "golden snapshot ($agent)" "$(kubectl -n kagent get actortemplates -l "kagent.dev/sandbox-agent=$agent" -o json | started) s"
 done
 row "worker (newest worker pod)" "$(kubectl -n kagent get pods -l ate.dev/worker-pool=kagent-default -o json | started) s"
-# Averages, not percentiles: almost every restore lands in one histogram bucket.
 restore='rpc_server_call_duration_seconds_%s{rpc_method="atelet.AteomHerder/Restore"}'
 row "warm sessions started" "$(promql "sum(increase($(printf "$restore" count)[1h]))" | xargs printf '%.0f')"
 row "warm session, average" "$(promql "sum(increase($(printf "$restore" sum)[1h])) / sum(increase($(printf "$restore" count)[1h]))" |

@@ -1,17 +1,12 @@
 #!/usr/bin/env bash
-# End-to-end check of the MCP gateway: keys, which tools each consumer sees and can call,
-# a real call per server, the rate limit, and the Prometheus counts.
-#   ./k8s/mcp/check.sh                 the checks
-#   ./k8s/mcp/check.sh --loop 120      call a tool for 120 s, counting failures
+# Check MCP tool access, live calls, rate limits, and metrics.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-# --context on every call: install.sh may be rewriting the kubeconfig.
 . k8s/cluster.sh
 kubectl() { command kubectl --context "$CONTEXT" "$@"; }
 kubectl -n mcp wait --for=condition=Programmed gateway/mcp-gateway --timeout=60s >/dev/null
 
 key() { kubectl -n mcp get secret "mcp-key-$1" -o jsonpath='{.data.key}' | base64 -d; }
-# Kill the binary, not a function: a function runs in a subshell and can leave kubectl listening.
 command kubectl --context "$CONTEXT" -n mcp port-forward svc/mcp-gateway 18090:8080 >/dev/null &
 forward=$!
 trap 'kill $forward' EXIT
@@ -21,7 +16,6 @@ CONTEXT_AGENT_KEY=$(key context-agent) RISK_AGENT_KEY=$(key risk-agent) MCP_CHEC
   uv run --project mcp_servers python mcp_servers/tools/check_gateway.py http://127.0.0.1:18090/mcp "$@"
 [ "$#" -gt 0 ] && exit 0
 
-# Prometheus scrapes every 15 seconds.
 sleep 30
 prom=/api/v1/namespaces/observability/services/kps-prometheus:9090/proxy/api/v1/query
 uv run --project mcp_servers python - "$prom" <<'PY'

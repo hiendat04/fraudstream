@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
-# Set who can log in to Vault and what they can read: a policy per reader (infra/vault/policies/),
-# AppRoles for Jenkins and Airflow, and Kubernetes auth with a role per namespace (ServiceAccount vault-secrets).
-# Uses the root token in ~/.fraudstream/vault-init.json. Safe to rerun; after recreating kind, run `kubernetes` only.
-#   ./infra/vault/configure.sh
-#   ./infra/vault/configure.sh kubernetes
-#   ./infra/vault/configure.sh policies
+# Configure Vault policies, AppRoles, and Kubernetes authentication.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 : "${VAULT_ADDR:=https://localhost:8200}" "${VAULT_CACERT:=$PWD/infra/vault/tls/ca.crt}"
@@ -13,7 +8,6 @@ export VAULT_ADDR VAULT_CACERT VAULT_TOKEN
 . k8s/cluster.sh
 kubectl() { command kubectl --context "$CONTEXT" "$@"; }
 
-# JSON body from stdin, token from a file descriptor: no secret in a command line.
 api() {
   curl -sf --cacert "$VAULT_CACERT" -H @<(printf 'X-Vault-Token: %s\n' "$VAULT_TOKEN") \
     -X POST --data @- "$VAULT_ADDR/v1/$1" >/dev/null
@@ -63,7 +57,7 @@ kubernetes() {
 case "${1:-all}" in
   all)
     policies; approles
-    # The cluster may be stopped to save memory; its auth waits for `configure.sh kubernetes`.
+    # Configure Kubernetes auth after the cluster returns.
     if kubectl get --raw /readyz >/dev/null 2>&1; then kubernetes
     else echo "==> Kubernetes auth skipped: the kind cluster isn't running; run ./infra/vault/configure.sh kubernetes once it is"
     fi ;;

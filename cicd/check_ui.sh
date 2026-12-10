@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# Check a UI is behind the gateway: HTTPS with the local CA, refused without the password.
-# No burst test: one UI page fires dozens of requests.
-#   . infra/vault/env.sh
-#   GATEWAY_ADDRESS=127.0.0.1 ./cicd/check_ui.sh grafana.fraudstream.localhost /api/health
+# Check UI access through the gateway with and without credentials.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . cicd/gateway.sh

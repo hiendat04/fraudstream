@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Give Jenkins a kubeconfig for the cluster it deploys to.
-#   ./cicd/jenkins/kubeconfig.sh                          kind: the host's kubeconfig, pointed at the kind node
-#   FRAUDSTREAM_CLUSTER=gke ./cicd/jenkins/kubeconfig.sh  gke: the jenkins-deployer token, written into the VM's Jenkins
+# Configure Jenkins credentials for its deployment cluster.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -20,14 +18,14 @@ fi
 . k8s/gke/env.sh
 kubectl apply -f k8s/rbac/jenkins-deployer.yaml >/dev/null
 stored_token() { kubectl -n kube-system get secret jenkins-deployer -o jsonpath='{.data.token}'; }
-# The token lands in the Secret a moment after it's created.
+# Wait for Kubernetes to populate the token Secret.
 for _ in $(seq 30); do [ -n "$(stored_token)" ] && break; sleep 1; done
 token=$(stored_token | base64 -d)
 : "${token:?the jenkins-deployer Secret has no token after 30 seconds}"
 server=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')
 ca=$(kubectl -n kube-system get secret jenkins-deployer -o jsonpath='{.data.ca\.crt}')
 
-# The token goes over SSH's stdin, straight into the file.
+# Pipe the kubeconfig into Jenkins over SSH.
 ssh "${vm[@]}" "docker exec -i $CONTAINER sh -c 'umask 077 && mkdir -p ${CONFIG%/*} && cat > $CONFIG'" <<EOF
 apiVersion: v1
 kind: Config

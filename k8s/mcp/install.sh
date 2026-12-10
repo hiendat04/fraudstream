@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# Build the MCP image and deploy fraud-context and fraud-risk to the mcp namespace (rolling update,
-# rollback if the new pods aren't ready), then the MCP gateway, its keys and policy. Safe to rerun.
-#   ./k8s/mcp/install.sh             builds the image tagged with the commit
-#   TAG=v2 ./k8s/mcp/install.sh      another tag, to watch a rolling update
+# Build and roll out the MCP servers, gateway, and access policy.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . k8s/cluster.sh
@@ -20,9 +17,7 @@ for server in fraud-context fraud-risk; do
     --set image.repository="$(image fraudstream-mcp)" --set-string image.tag="$TAG" --rollback-on-failure --timeout 3m
 done
 
-# Keys are made once per consumer in Vault. External Secrets syncs them and the gateway's key-hash list.
 echo "==> API keys"
-# Keys are made locally with your Vault token. Jenkins has none, so it only syncs them; a missing key fails the wait.
 if [ -n "${VAULT_TOKEN:-}" ] || [ -f ~/.vault-token ]; then
   for consumer in context-agent risk-agent mcp-check; do ./infra/vault/new-key.sh "mcp/$consumer"; done
 fi
