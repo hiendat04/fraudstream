@@ -343,7 +343,6 @@ Flink job to watch it run. Stop the services with
 | lakeFS | `http://localhost:18000` |
 | DataHub | `http://localhost:9002` |
 | Inference API | `https://inference.fraudstream.localhost` (gateway password) |
-| Drift detection API | `https://drift-detection.fraudstream.localhost` (gateway password) |
 | kagent UI, to ask the agents | `https://kagent.fraudstream.localhost` (gateway password) |
 | Agent registry | `https://agentregistry.fraudstream.localhost` (gateway password) |
 | PostgreSQL | `localhost:5432`, database `fraudstream` |
@@ -367,7 +366,7 @@ The API suites, mutation tests and load test are covered in
 fraudstream/
 ├── agents/                   # Isolated Python 3.12 agent prompts for MLflow, and the A2A check
 ├── airflow/                  # Airflow DAGs, shared configuration, and local runtime
-├── api/                      # Isolated Python 3.12 web APIs: inference, drift detection, context
+├── api/                      # Isolated Python 3.12 web APIs: inference and context
 │   └── loadtest/             # Locust load tests and their SLA checks
 ├── cicd/                     # Jenkins image and its configuration, and the deploy and check scripts
 ├── configs/                  # Generator configs and measured Flink latency profile

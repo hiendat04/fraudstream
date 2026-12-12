@@ -508,20 +508,6 @@ context = [
     { name = "tokenizers" },
     { name = "uvicorn" },
 ]
-drift = [
-    { name = "fastapi" },
-    { name = "numpy" },
-    { name = "opentelemetry-api" },
-    { name = "opentelemetry-exporter-otlp-proto-http" },
-    { name = "opentelemetry-instrumentation-fastapi" },
-    { name = "opentelemetry-instrumentation-httpx" },
-    { name = "opentelemetry-instrumentation-redis" },
-    { name = "opentelemetry-sdk" },
-    { name = "prometheus-client" },
-    { name = "pydantic-settings" },
-    { name = "redis" },
-    { name = "uvicorn" },
-]
 inference = [
     { name = "fastapi" },
     { name = "feast", extra = ["postgres", "redis"] },
@@ -552,6 +538,7 @@ loadtest = [
     { name = "locust" },
 ]
 reference = [
+    { name = "numpy" },
     { name = "pandas" },
     { name = "trino" },
 ]
@@ -559,49 +546,37 @@ reference = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", marker = "extra == 'context'", specifier = "==0.141.1" },
-    { name = "fastapi", marker = "extra == 'drift'", specifier = "==0.141.1" },
     { name = "fastapi", marker = "extra == 'inference'", specifier = "==0.141.1" },
     { name = "feast", extras = ["redis", "postgres"], marker = "extra == 'context'", specifier = "==0.66.0" },
     { name = "feast", extras = ["redis", "postgres"], marker = "extra == 'inference'", specifier = "==0.66.0" },
     { name = "httpx", marker = "extra == 'inference'", specifier = "==0.28.1" },
     { name = "neo4j", marker = "extra == 'context'", specifier = "==5.28.8" },
     { name = "numpy", marker = "extra == 'context'", specifier = ">=2,<3" },
-    { name = "numpy", marker = "extra == 'drift'", specifier = ">=2,<3" },
     { name = "onnxruntime", marker = "extra == 'context'", specifier = "==1.31.0" },
     { name = "opentelemetry-api", marker = "extra == 'context'", specifier = "==1.45.0" },
-    { name = "opentelemetry-api", marker = "extra == 'drift'", specifier = "==1.45.0" },
     { name = "opentelemetry-api", marker = "extra == 'inference'", specifier = "==1.45.0" },
     { name = "opentelemetry-exporter-otlp-proto-http", marker = "extra == 'context'", specifier = "==1.45.0" },
-    { name = "opentelemetry-exporter-otlp-proto-http", marker = "extra == 'drift'", specifier = "==1.45.0" },
     { name = "opentelemetry-exporter-otlp-proto-http", marker = "extra == 'inference'", specifier = "==1.45.0" },
     { name = "opentelemetry-instrumentation-fastapi", marker = "extra == 'context'", specifier = "==0.66b0" },
-    { name = "opentelemetry-instrumentation-fastapi", marker = "extra == 'drift'", specifier = "==0.66b0" },
     { name = "opentelemetry-instrumentation-fastapi", marker = "extra == 'inference'", specifier = "==0.66b0" },
     { name = "opentelemetry-instrumentation-httpx", marker = "extra == 'context'", specifier = "==0.66b0" },
-    { name = "opentelemetry-instrumentation-httpx", marker = "extra == 'drift'", specifier = "==0.66b0" },
     { name = "opentelemetry-instrumentation-httpx", marker = "extra == 'inference'", specifier = "==0.66b0" },
     { name = "opentelemetry-instrumentation-redis", marker = "extra == 'context'", specifier = "==0.66b0" },
-    { name = "opentelemetry-instrumentation-redis", marker = "extra == 'drift'", specifier = "==0.66b0" },
     { name = "opentelemetry-instrumentation-redis", marker = "extra == 'inference'", specifier = "==0.66b0" },
     { name = "opentelemetry-sdk", marker = "extra == 'context'", specifier = "==1.45.0" },
-    { name = "opentelemetry-sdk", marker = "extra == 'drift'", specifier = "==1.45.0" },
     { name = "opentelemetry-sdk", marker = "extra == 'inference'", specifier = "==1.45.0" },
     { name = "pandas", marker = "extra == 'context'", specifier = ">=2.2,<3" },
     { name = "pandas", marker = "extra == 'inference'", specifier = ">=2.2,<3" },
     { name = "prometheus-client", marker = "extra == 'context'", specifier = "==0.24.1" },
-    { name = "prometheus-client", marker = "extra == 'drift'", specifier = "==0.24.1" },
     { name = "prometheus-client", marker = "extra == 'inference'", specifier = "==0.24.1" },
     { name = "pydantic-settings", marker = "extra == 'context'", specifier = "==2.15.0" },
-    { name = "pydantic-settings", marker = "extra == 'drift'", specifier = "==2.15.0" },
     { name = "pydantic-settings", marker = "extra == 'inference'", specifier = "==2.15.0" },
     { name = "pyyaml", marker = "extra == 'context'", specifier = "==6.0.3" },
-    { name = "redis", marker = "extra == 'drift'", specifier = "==7.4.1" },
     { name = "tokenizers", marker = "extra == 'context'", specifier = "==0.23.3" },
     { name = "uvicorn", marker = "extra == 'context'", specifier = "==0.53.0" },
-    { name = "uvicorn", marker = "extra == 'drift'", specifier = "==0.53.0" },
     { name = "uvicorn", marker = "extra == 'inference'", specifier = "==0.53.0" },
 ]
-provides-extras = ["inference", "drift", "context"]
+provides-extras = ["inference", "context"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -615,6 +590,7 @@ dev = [
 ]
 loadtest = [{ name = "locust", specifier = "==2.46.6" }]
 reference = [
+    { name = "numpy", specifier = ">=2,<3" },
     { name = "pandas", specifier = ">=2.2,<3" },
     { name = "trino", specifier = "==0.339.0" },
 ]

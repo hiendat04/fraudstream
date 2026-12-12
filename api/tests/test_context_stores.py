@@ -52,7 +52,18 @@ def responding(answer: dict) -> MagicMock:
 @pytest.fixture
 def settings() -> Settings:
     return Settings(
-        postgres_user="u", postgres_password="p", pgvector_user="v", pgvector_password="w"
+        postgres_host="postgres",
+        postgres_port=5432,
+        postgres_db="fraudstream",
+        postgres_user="u",
+        postgres_password="p",
+        redis_host="redis",
+        redis_port=6379,
+        pgvector_host="pgvector",
+        pgvector_port=5432,
+        pgvector_db="llm",
+        pgvector_user="v",
+        pgvector_password="w",
     )
 
 

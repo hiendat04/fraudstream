@@ -1,0 +1,57 @@
+apiVersion: eventing.knative.dev/v1
+kind: Broker
+metadata:
+  name: live-drift
+  namespace: kserve-models
+  annotations:
+    eventing.knative.dev/broker.class: MTChannelBasedBroker
+---
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: alibi-drift
+  namespace: kserve-models
+  labels:
+    networking.knative.dev/visibility: cluster-local
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/min-scale: "1"
+        autoscaling.knative.dev/max-scale: "1"
+    spec:
+      containers:
+        - image: ALIBI_IMAGE
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: reference
+              mountPath: /reference
+              readOnly: true
+      volumes:
+        - name: reference
+          configMap:
+            name: ALIBI_REFERENCE
+---
+apiVersion: eventing.knative.dev/v1
+kind: Trigger
+metadata:
+  name: alibi-drift
+  namespace: kserve-models
+spec:
+  broker: live-drift
+  filter:
+    attributes:
+      type: org.kubeflow.serving.inference.request
+      inferenceservicename: fraud-detection
+  subscriber:
+    ref:
+      apiVersion: serving.knative.dev/v1
+      kind: Service
+      name: alibi-drift

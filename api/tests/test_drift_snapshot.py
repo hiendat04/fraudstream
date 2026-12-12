@@ -7,10 +7,12 @@ returns are two real training rows, so prepare_features runs for real.
 import json
 from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
 
 from fraudstream_api.drift_detection import build_reference
 from fraudstream_api.drift_detection.snapshot import prepared_rows, snapshot_rows
+from fraudstream_ml.dataset import BATCH_FEATURE_VIEWS
 
 from tests.test_inference_features import NO_CUSTOMER_HISTORY, WITH_HISTORY
 
@@ -118,6 +120,42 @@ def test_build_reference_writes_the_file_and_reports_it(trino, tmp_path, monkeyp
     assert written["rows"] == 2
     assert len(written["features"]) == 55
     assert capsys.readouterr().out == f"2 rows, 55 features -> {out}\n"
+
+
+@pytest.mark.parametrize("has_device_ring", [True, False])
+def test_build_alibi_reference_preserves_feature_order_and_training_identity(
+    trino, tmp_path, monkeypatch, has_device_ring
+):
+    out = tmp_path / "reference.npz"
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "build_reference",
+            "--snapshot", SNAPSHOT,
+            "--start", "2026-01-01",
+            "--end", "2026-05-05",
+            "--model-version", "4",
+            "--alibi-out", str(out),
+        ],
+    )
+    frame, names = prepared_rows(SNAPSHOT, "2026-01-01", "2026-05-05")
+    if not has_device_ring:
+        ring_columns = BATCH_FEATURE_VIEWS["device_ring_features"]
+        columns = [name for name in WITH_HISTORY if name not in ring_columns]
+        cursor = trino.return_value.cursor.return_value
+        cursor.description = [(name, "varchar") for name in columns]
+        cursor.fetchall.return_value = [[row[name] for name in columns] for row in ROWS]
+        names = [name for name in names if name not in (*ring_columns, "device_features_available")]
+        frame = frame[names]
+
+    build_reference.main()
+
+    with np.load(out, allow_pickle=False) as reference:
+        assert reference["features"].tolist() == names
+        assert reference["snapshot"].item() == SNAPSHOT
+        assert reference["model_version"].item() == "4"
+        sample = frame.sample(n=len(frame), random_state=42)
+        np.testing.assert_array_equal(reference["values"], sample.to_numpy(dtype=np.float32))
 
 
 def test_snapshot_rows_keeps_every_column(trino):

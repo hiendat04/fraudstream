@@ -65,6 +65,7 @@ def prepare_features(
     frame: Any,
     *,
     encodings: dict[str, tuple[str, ...]] | None = None,
+    feature_views: tuple[str, ...] = tuple(BATCH_FEATURE_VIEWS),
 ) -> tuple[Any, list[str]]:
     """Nulls stay: dropping those rows biases toward busy customers, and imputing hides that a
     customer has no recent history. The availability flags make the absence explicit.
@@ -74,8 +75,8 @@ def prepare_features(
     prepared = frame.copy()
     feature_names: list[str] = []
 
-    for view, view_features in BATCH_FEATURE_VIEWS.items():
-        columns = [name for name in view_features if name in prepared.columns]
+    for view in feature_views:
+        columns = [name for name in BATCH_FEATURE_VIEWS[view] if name in prepared.columns]
         if not columns:
             raise ValueError(f"frame carries no columns for feature view {view!r}")
         prepared[AVAILABILITY_FLAGS[view]] = prepared[columns].notna().any(axis=1)
@@ -85,7 +86,7 @@ def prepare_features(
         prepared["event_hour"] = prepared["event_timestamp"].dt.hour
 
     feature_names.extend(name for name in REQUEST_TIME_NUMERIC if name in prepared.columns)
-    feature_names.extend(AVAILABILITY_FLAGS[view] for view in BATCH_FEATURE_VIEWS)
+    feature_names.extend(AVAILABILITY_FLAGS[view] for view in feature_views)
 
     for column, categories in categorical.items():
         if column not in prepared.columns:
