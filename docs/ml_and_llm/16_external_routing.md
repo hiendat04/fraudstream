@@ -67,7 +67,7 @@ Secrets; the plain password is in Vault only ([20_security.md](20_security.md)).
 | UI for the agent registry: **agentregistry** | `agentregistry.fraudstream.localhost` | 30 a second, burst 100 | [`agents/ingress.yaml:35`](../../k8s/agents/ingress.yaml#L35) |
 | The web API that pulls data: **context API** | `context.fraudstream.localhost` | 60 a second, burst 60 | [`apis/context-api.yaml:25`](../../k8s/apis/context-api.yaml#L25), [`fraudstream-api/templates/ingress.yaml:1`](../../k8s/charts/fraudstream-api/templates/ingress.yaml#L1) |
 
-The inference and drift detection APIs, the Pushgateway and the Kubeflow Pipelines UI sit
+The inference API, the Pushgateway and the Kubeflow Pipelines UI sit
 behind the same gateway: their routes are in [`k8s/charts/fraudstream-api/templates/ingress.yaml`](../../k8s/charts/fraudstream-api/templates/ingress.yaml), [`k8s/observability/ingress.yaml`](../../k8s/observability/ingress.yaml) and [`k8s/gateway/pipelines.yaml`](../../k8s/gateway/pipelines.yaml).
 
 **The registry is reachable only from NGINX.** The open-source registry lets any caller

@@ -5,7 +5,6 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-import fakeredis
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
@@ -13,8 +12,6 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 from fraudstream_api.context.app import create_app as create_context_app
 from fraudstream_api.context.settings import Settings as ContextSettings
-from fraudstream_api.drift_detection.app import create_app as create_drift_app
-from fraudstream_api.drift_detection.settings import Settings as DriftSettings
 from fraudstream_api.inference.app import create_app as create_inference_app
 from fraudstream_api.inference.model import ModelClient
 from fraudstream_api.inference.settings import Settings as InferenceSettings
@@ -120,15 +117,11 @@ def test_a_call_to_the_model_carries_the_trace():
     assert header.split("-")[1] == trace_id
 
 
-def test_every_app_traces_when_given_an_endpoint(drift_reference_path):
+def test_every_app_traces_when_given_an_endpoint():
     inference = create_inference_app(
         InferenceSettings(postgres_user="u", postgres_password="p", otel_exporter_otlp_endpoint=NOWHERE),
         reader=FakeReader(),
         model=FakeModel(),
-    )
-    drift = create_drift_app(
-        DriftSettings(reference_path=str(drift_reference_path), otel_exporter_otlp_endpoint=NOWHERE),
-        redis=fakeredis.FakeAsyncRedis(decode_responses=True),
     )
     context = create_context_app(
         ContextSettings(
@@ -137,7 +130,7 @@ def test_every_app_traces_when_given_an_endpoint(drift_reference_path):
         ),
         stores=FakeStores(),
     )
-    for app in (inference, drift, context):
+    for app in (inference, context):
         with TestClient(app) as client:
             assert client.get("/livez").status_code == 200
         assert app._is_instrumented_by_opentelemetry

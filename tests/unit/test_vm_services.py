@@ -16,7 +16,6 @@ HOST = re.compile(rf"(//({NAMES})[:/\"'\s]|\b({NAMES}):\d|_HOST[:=]\s*\"?({NAMES
 # Files that name a VM store but carry no namespace: where their pods run.
 RUNS_IN = {
     "k8s/apis/context-api.yaml": "fraudstream-apis",
-    "k8s/apis/drift-detection.yaml": "fraudstream-apis",
     "k8s/apis/inference-api.yaml": "fraudstream-apis",
     "k8s/Dockerfile.ml": "kubeflow",
     "k8s/Dockerfile.serving": "kserve-models",
@@ -46,7 +45,10 @@ def namespaces_naming_vm_stores() -> dict[str, str]:
     for name in files:
         if name == SCRIPT or not (name.endswith((".yaml", ".yml")) or name in RUNS_IN):
             continue
-        for doc in (ROOT / name).read_text().split("\n---"):
+        path = ROOT / name
+        if not path.is_file():
+            continue
+        for doc in path.read_text().split("\n---"):
             if not HOST.search(doc):
                 continue
             if "kind: ClusterSecretStore" in doc:

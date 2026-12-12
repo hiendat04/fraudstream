@@ -1,26 +1,21 @@
 """Shared fixtures for the API tests.
 
-Each fake stands in for something outside this code: Feast, KServe, Redis or
-the drift detection API.
+Each fake stands in for something outside this code: Feast, KServe or Redis.
 """
 
 import os
 
-import fakeredis
 import pytest
 from fastapi.testclient import TestClient
 from hypothesis import settings as hypothesis_settings
 
 from fraudstream_api.context.app import create_app as create_context_app
 from fraudstream_api.context.settings import Settings as ContextSettings
-from fraudstream_api.drift_detection.app import create_app as create_drift_app
-from fraudstream_api.drift_detection.settings import Settings as DriftSettings
 from fraudstream_api.inference.app import create_app as create_inference_app
 from fraudstream_api.inference.settings import Settings as InferenceSettings
 
 from tests.test_context_app import FakeStores
-from tests.test_drift_app import reference_json
-from tests.test_inference_app import PAYMENT, FakeDrift, FakeModel, FakeReader
+from tests.test_inference_app import PAYMENT, FakeModel, FakeReader
 
 hypothesis_settings.register_profile("dev", max_examples=100, deadline=None)
 hypothesis_settings.register_profile(
@@ -50,38 +45,11 @@ def fake_model() -> FakeModel:
 
 
 @pytest.fixture
-def fake_drift() -> FakeDrift:
-    return FakeDrift()
-
-
-@pytest.fixture
-def inference_client(inference_settings, fake_reader, fake_model, fake_drift):
+def inference_client(inference_settings, fake_reader, fake_model):
     app = create_inference_app(
-        inference_settings, reader=fake_reader, model=fake_model, drift=fake_drift
+        inference_settings, reader=fake_reader, model=fake_model
     )
     with TestClient(app) as client:
-        yield client
-
-
-@pytest.fixture
-def drift_reference_path(tmp_path):
-    path = tmp_path / "reference.json"
-    path.write_text(reference_json())
-    return path
-
-
-@pytest.fixture
-def fake_redis_server() -> fakeredis.FakeServer:
-    return fakeredis.FakeServer()
-
-
-@pytest.fixture
-def drift_client(drift_reference_path, fake_redis_server):
-    settings = DriftSettings(
-        reference_path=str(drift_reference_path), min_observations=50, app_version="test"
-    )
-    redis = fakeredis.FakeAsyncRedis(server=fake_redis_server, decode_responses=True)
-    with TestClient(create_drift_app(settings, redis=redis)) as client:
         yield client
 
 

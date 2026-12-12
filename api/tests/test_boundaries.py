@@ -1,8 +1,7 @@
 """The values on and beside each boundary the APIs enforce.
 
 The classes inside and outside each rule already have their own tests. These
-cases sit on the edges, where an off-by-one would hide. Payment and batch
-limits go through the real HTTP endpoints.
+cases sit on the edges, where an off-by-one would hide. Request limits go through the real HTTP endpoints.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -15,7 +14,6 @@ from fraudstream_ml.dataset import BATCH_FEATURE_VIEWS
 from fraudstream_api.drift_detection.psi import bin_counts, bin_edges
 from fraudstream_api.inference.features import OnlineFeatures, usable_features
 
-from tests.test_drift_app import rows
 from tests.test_inference_app import TTLS
 
 SECOND = timedelta(seconds=1)
@@ -108,36 +106,6 @@ def test_a_value_against_the_bin_edges(value, expected_counts):
     counts = bin_counts(np.array([value]), np.array([1.0, 2.0]))
 
     assert counts.tolist() == expected_counts
-
-
-@pytest.mark.parametrize(
-    ("size", "status"),
-    [
-        pytest.param(0, 422, id="empty-batch-is-refused"),
-        pytest.param(1, 200, id="one-row"),
-        pytest.param(5000, 200, id="the-largest-batch"),
-        pytest.param(5001, 422, id="one-row-too-many"),
-    ],
-)
-def test_batch_size_limits(drift_client, size, status):
-    answer = drift_client.post("/v1/observations", json={"observations": rows(size)})
-
-    assert answer.status_code == status
-
-
-@pytest.mark.parametrize(
-    ("observations", "has_verdict"),
-    [
-        pytest.param(49, False, id="one-short-of-the-minimum"),
-        pytest.param(50, True, id="exactly-the-minimum"),
-    ],
-)
-def test_the_observation_minimum(drift_client, observations, has_verdict):
-    drift_client.post("/v1/observations", json={"observations": rows(observations)})
-
-    status = drift_client.get("/v1/drift").json()["status"]
-
-    assert (status != "not_enough_data") == has_verdict
 
 
 @pytest.mark.parametrize(

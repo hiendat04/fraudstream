@@ -29,7 +29,7 @@ up() {
   FRAUDSTREAM_CLUSTER=gke ./cicd/jenkins/kubeconfig.sh
   kubectl config use-context kind-fraudstream >/dev/null 2>&1 || true
   gateway_ip=$("$tf" network output -raw gateway_ip)
-  echo "up: https://inference.$gateway_ip.sslip.io and https://drift-detection.$gateway_ip.sslip.io"
+  echo "up: https://inference.$gateway_ip.sslip.io"
   echo "point the GitHub webhook at https://jenkins.$gateway_ip.sslip.io/github-webhook/"
 }
 

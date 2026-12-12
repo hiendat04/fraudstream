@@ -35,7 +35,15 @@ def snapshot_rows(snapshot_id: str, start: str, end: str, *, host: str = "localh
 def prepared_rows(
     snapshot_id: str, start: str, end: str, *, host: str = "localhost", port: int = 18082
 ):
+    from fraudstream_ml.dataset import BATCH_FEATURE_VIEWS
     from fraudstream_ml.features import prepare_features
 
-    prepared, names = prepare_features(snapshot_rows(snapshot_id, start, end, host=host, port=port))
+    rows = snapshot_rows(snapshot_id, start, end, host=host, port=port)
+    views = tuple(
+        view for view, columns in BATCH_FEATURE_VIEWS.items()
+        if any(name in rows.columns for name in columns)
+    )
+    if not views:
+        raise ValueError(f"snapshot {snapshot_id} has no known feature view columns")
+    prepared, names = prepare_features(rows, feature_views=views)
     return prepared[names].astype(float), names

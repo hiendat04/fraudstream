@@ -106,29 +106,6 @@ pipeline {
       }
     }
 
-    stage('Drift detection API') {
-      when { expression { deploying('api/src api/reference k8s/Dockerfile.drift-detection k8s/apis/drift-detection.yaml k8s/charts k8s/gateway cicd/gateway.sh cicd/check_gateway.sh') } }
-      steps {
-        sh '''
-          docker build -f k8s/Dockerfile.drift-detection -t "fraudstream-drift-detection:$TAG" .
-          ./cicd/ship_image.sh "fraudstream-drift-detection:$TAG"
-        '''
-        withCredentials([usernamePassword(credentialsId: 'gateway',
-                                          usernameVariable: 'GATEWAY_USER',
-                                          passwordVariable: 'GATEWAY_PASSWORD')]) {
-          sh '''
-            . k8s/cluster.sh
-            helm upgrade --install drift-detection k8s/charts/fraudstream-api \
-              -n fraudstream-apis -f k8s/apis/drift-detection.yaml \
-              --set image.repository="$(image fraudstream-drift-detection)" --set ingress.host="drift-detection.$DOMAIN" \
-              --set-string image.tag="$TAG" --rollback-on-failure --timeout 3m
-            ./cicd/wait_for_version.sh "drift-detection.$DOMAIN" "$TAG"
-            ./cicd/check_gateway.sh "drift-detection.$DOMAIN" \
-              || { helm rollback drift-detection -n fraudstream-apis --wait; exit 1; }
-          '''
-        }
-      }
-    }
     stage('Model server') {
       when { expression { deploying('serving/src k8s/Dockerfile.serving k8s/Dockerfile.model k8s/models cicd/apply_model.sh') } }
       steps {

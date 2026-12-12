@@ -13,7 +13,6 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 
 from fraudstream_api.inference import app as inference_app
 from fraudstream_api.inference.app import create_app
-from fraudstream_api.inference.drift_feed import DriftFeed
 from fraudstream_api.inference.features import OnlineFeatures
 from fraudstream_api.inference.model import (
     ModelAnswer,
@@ -102,23 +101,10 @@ class FakeModel:
         pass
 
 
-class FakeDrift:
-    """Stands in for the drift detection API. Records every row it is sent."""
-
-    def __init__(self):
-        self.sent = []
-
-    async def send(self, inputs):
-        self.sent.append(inputs)
-
-    async def close(self):
-        pass
-
-
-def build(reader=None, model=None, drift=None):
+def build(reader=None, model=None):
     settings = Settings(postgres_user="u", postgres_password="p", app_version="test")
     return create_app(
-        settings, reader=reader or FakeReader(), model=model or FakeModel(), drift=drift
+        settings, reader=reader or FakeReader(), model=model or FakeModel()
     )
 
 
@@ -249,60 +235,6 @@ class InferenceAppTest(unittest.TestCase):
                 self.assertEqual("test", answer.headers["x-app-version"])
 
 
-class DriftFeedWiringTest(unittest.TestCase):
-    def test_a_prediction_sends_the_exact_model_inputs_to_the_drift_detector(self):
-        model, drift = FakeModel(), FakeDrift()
-
-        with TestClient(build(model=model, drift=drift)) as client:
-            client.post("/v1/predict", json=PAYMENT)
-
-        self.assertEqual(1, len(drift.sent))
-        self.assertEqual(model.calls[0], drift.sent[0])
-
-    def test_a_failed_prediction_sends_nothing(self):
-        """The window must hold only what the model actually scored."""
-
-        drift = FakeDrift()
-        broken = FakeModel(error=ModelUnavailable("no route"))
-
-        with TestClient(build(model=broken, drift=drift)) as client:
-            answer = client.post("/v1/predict", json=PAYMENT)
-
-        self.assertEqual(503, answer.status_code)
-        self.assertEqual([], drift.sent)
-
-    def test_a_refused_payment_sends_nothing(self):
-        drift = FakeDrift()
-
-        with TestClient(build(drift=drift)) as client:
-            client.post("/v1/predict", json={**PAYMENT, "channel": "fax"})
-
-        self.assertEqual([], drift.sent)
-
-    def test_without_a_drift_url_nothing_is_sent(self):
-        """The inference API runs on its own when no drift detector is configured."""
-
-        with TestClient(build()) as client:
-            answer = client.post("/v1/predict", json=PAYMENT)
-
-        self.assertEqual(200, answer.status_code)
-
-    def test_a_drift_url_opens_a_feed_to_it(self):
-        settings = Settings(
-            postgres_user="u",
-            postgres_password="p",
-            drift_url="http://drift-detection/v1/observations",
-            drift_timeout_seconds=0.5,
-        )
-        app = create_app(settings, reader=FakeReader(), model=FakeModel())
-
-        with TestClient(app):
-            feed = app.state.drift
-            self.assertIsInstance(feed, DriftFeed)
-            self.assertEqual("http://drift-detection/v1/observations", feed._url)
-            self.assertEqual(0.5, feed._http.timeout.read)
-
-
 @pytest.mark.parametrize(
     ("probability", "flagged"),
     [
@@ -314,7 +246,7 @@ def test_the_answer_carries_the_models_threshold_and_decision(
     inference_settings, payment, probability, flagged
 ):
     model = FakeModel(probability=probability, threshold=0.5)
-    app = create_app(inference_settings, reader=FakeReader(), model=model, drift=FakeDrift())
+    app = create_app(inference_settings, reader=FakeReader(), model=model)
     with TestClient(app) as client:
         body = client.post("/v1/predict", json=payment).json()
     assert (body["threshold"], body["flagged"]) == (0.5, flagged)
@@ -322,7 +254,7 @@ def test_the_answer_carries_the_models_threshold_and_decision(
 
 def test_a_model_server_without_a_threshold_leaves_the_decision_open(inference_settings, payment):
     model = FakeModel(threshold=None)
-    app = create_app(inference_settings, reader=FakeReader(), model=model, drift=FakeDrift())
+    app = create_app(inference_settings, reader=FakeReader(), model=model)
     with TestClient(app) as client:
         body = client.post("/v1/predict", json=payment).json()
     assert body["threshold"] is None and body["flagged"] is None

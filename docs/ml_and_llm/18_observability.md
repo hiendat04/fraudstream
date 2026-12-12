@@ -178,6 +178,15 @@ moved ([`dags/drift_monitoring.py:64`](../../airflow/dags/drift_monitoring.py#L6
 
 The drift pipeline is [`airflow/dags/drift_monitoring.py`](../../airflow/dags/drift_monitoring.py); its performance estimate is in [22_nannyml.md](22_nannyml.md).
 
+### Live drift with KServe and Alibi
+
+KServe logs prediction inputs to the Knative Broker. A Trigger sends request
+events to the Alibi Knative Service, which checks each batch of 100 rows.
+
+The detector compares each batch with a sample from a fixed training snapshot.
+The reference contains the ordered model features and records the snapshot and
+model version. Partial batches live in memory, so a detector restart clears them.
+
 ## Where things are
 
 | What | Where |

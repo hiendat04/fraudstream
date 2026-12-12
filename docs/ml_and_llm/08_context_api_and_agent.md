@@ -107,9 +107,8 @@ with HTTPS, a login and a rate limit ([`apis/context-api.yaml:25`](../../k8s/api
 Each web API scales itself with KEDA on CPU: one more pod once its pods average 60% of
 their CPU request, one fewer after 2 minutes below it
 ([`fraudstream-api/values.yaml:53`](../../k8s/charts/fraudstream-api/values.yaml#L53)).
-The inference API goes from 1 to 3 pods, the context API and drift detection from 1 to 2
-([`apis/context-api.yaml:27`](../../k8s/apis/context-api.yaml#L27),
-[`apis/drift-detection.yaml:17`](../../k8s/apis/drift-detection.yaml#L17)).
+The inference API goes from 1 to 3 pods and the context API from 1 to 2
+([`apis/context-api.yaml:27`](../../k8s/apis/context-api.yaml#L27)).
 
 ![The web APIs' ScaledObjects on GKE: KEDA on CPU, ready and active](../../images/mcp/06-api-scaledobjects.png)
 
