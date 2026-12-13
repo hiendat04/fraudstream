@@ -1,8 +1,4 @@
-"""Every night, merge the small files the feature builds leave, then drop old snapshots.
-
-Expiry runs second, because compaction leaves the old files in place for time travel
-until their snapshots expire.
-"""
+"""Every night, merge the small files the feature builds leave, then drop old snapshots."""
 
 from __future__ import annotations
 

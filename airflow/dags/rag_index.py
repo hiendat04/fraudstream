@@ -1,11 +1,4 @@
-"""Index what the copilot may cite, every day: the handbook, a card per model version, the feature dictionary.
-
-Each task runs one step of `fraudstream_rag.steps` and leaves its output in the
-run's folder. Nothing reaches a store until every document passes validation,
-and only chunks whose text or embedding model changed are written. The last task
-runs even after a failure, so DataHub shows which check failed; `run_failed` then
-fails the run, which Airflow would otherwise judge by that last task alone.
-"""
+"""Index what the copilot may cite, every day: the handbook, a card per model version, the feature dictionary."""
 
 from __future__ import annotations
 

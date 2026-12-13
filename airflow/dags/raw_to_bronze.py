@@ -1,9 +1,4 @@
-"""Generate raw offline transactions, ingest Bronze, and reconcile the result.
-
-The generator writes to the run's own lakeFS branch. Main changes only when the
-checked branch merges, so a stopped or failed run leaves main as it was and its
-branch in place to inspect.
-"""
+"""Generate raw offline transactions, ingest Bronze, and reconcile the result."""
 
 from __future__ import annotations
 

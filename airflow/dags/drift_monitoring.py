@@ -1,11 +1,4 @@
-"""Check every day whether the model's inputs have drifted, publish it, and retrain on drift.
-
-There is no ground truth to compare with: fraud is confirmed weeks later. So the
-check compares the newest week of the offline feature store with the rows the
-served model was trained on, input by input, using the drift API's PSI. Beside it,
-the same week's scores give an estimate of the model's recall, precision and ROC
-AUC, published for Grafana; the estimate never starts a retrain.
-"""
+"""Check every day whether the model's inputs have drifted, publish it, and retrain on drift."""
 
 from __future__ import annotations
 

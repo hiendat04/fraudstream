@@ -1,12 +1,14 @@
 # FraudStream
 
-**An end-to-end fraud detection platform that is deployed on cloud (GCP).** Messy batch and
-streaming transactions go in. A tested, autoscaled, CI/CD-deployed fraud detection model comes
-out, with data quality, lineage and event-time correctness kept intact along the way.
-
-A fraud detection model is only as good as the pipelines feeding it. Real transaction data has
-late records, duplicates, schema changes, spikes and skew, so this project generates
-those problems on purpose and builds the whole MLOps loop around handling them.
+I built FraudStream to see what it takes to run a fraud model when the data feeding it is messy. It’s an end-to-end platform deployed on Google Cloud, built around three areas of
+engineering: data engineering, MLOps, and LLMOps. 
+ 
+On the data side, I generate batch and streaming transactions with late arrivals, duplicates, schema changes, and traffic spikes. That gives me a way to test whether the pipelines
+keep data quality and lineage intact and handle events according to when they actually happened. On the ML side, I train and test the fraud model, deploy it through CI/CD, and run
+it on GKE so inference can scale with traffic. The LLMOps side adds an agent that helps investigators look up a transaction, understand what the model flagged, and decide what to
+check next. 
+ 
+The goal was to build a production-grade project and work through the problems that show up when all three parts have to run together.
 
 ## Contents
 
@@ -24,19 +26,19 @@ those problems on purpose and builds the whole MLOps loop around handling them.
 
 ## At a glance
 
-| Area | Result |
-|---|---|
-| Docker | batch image 13.2 GB → **1.55 GB** on disk, **8.5x smaller** |
-| Spark | Silver sort 665 s → **39 s** per task (**17x**) with AQE and 800 shuffle partitions; a skewed join task 1 hour → **28 s** |
-| Flink | unread Kafka messages piled up from 580,000 to 990,000, and now shrink, with chaining and parallelism 4 (30 → 6 tasks); too-late records **61% → 28%** and **80% more** feature rows, with a watermark measured from real delays |
-| Iceberg | a customer lookup 2.33 min → **5.06 s** (**28x**) by partitioning; a streaming table query 3.75 s → **209 ms** (**18x**) after compaction |
-| PostgreSQL | a customer's newest payments 335 ms → **0.075 ms** (**~4,500x**) with an index |
-| Serving | p95 **280 ms**, p99 **390 ms**, **0 of 15,000** failed at 50 req/s over HTTPS |
-| Releases | **2,000 of 2,000** requests served through a failed release and its rollback |
-| LLM serving | time to first token 13.0 → **5.1 s** (**2.5x**) and output 4.0 → **7.6 tokens/s** with Q4_0 weights; median first token **4x** sooner with llm-d's cache-aware routing |
-| Agent fleet | 20 conversations in **57 MiB** on 3 workers, against 140–300 MiB as a pod each; a conversation starts in **2.06 s** |
-| Tests | **100%** line and branch coverage on the APIs, **86.2%** mutation score |
-| Fraud detection model | test PR-AUC **0.028** against a 1.6% fraud rate (1.77x chance), on a time-ordered split; [why it's low](#about-the-models-score) |
+| Area | Result                                                                                                                                                                                                                                              |
+|---|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Docker | batch image size reduced from 13.2 GB to **1.55 GB** on disk, **8.5x smaller**                                                                                                                                                                      |
+| Spark | Silver sort time reduced from 665 s to **39 s** per task (**17x**) with AQE and 800 shuffle partitions; a skewed join task 1 hour → **28 s**                                                                                                        |
+| Flink | unread Kafka messages piled up from 580,000 to 990,000, and now shrink, with chaining and parallelism 4 (reduce from 30 to 6 tasks); too-late records **from 61% to 28%** and **80% more** feature rows, with a watermark measured from real delays |
+| Iceberg | a customer lookup time reduced from 2.33 min to **5.06 s** (**28x**) by partitioning; a streaming table query time from 3.75 s to **209 ms** (**18x**) after compaction                                                                             |
+| PostgreSQL | a customer's newest payments tiem reduced from 335 ms to **0.075 ms** (**~4,500x**) with an index                                                                                                                                                   |
+| Serving | p95 **280 ms**, p99 **390 ms**, **0 of 15,000** failed at 50 req/s over HTTPS                                                                                                                                                                       |
+| Releases | **2,000 of 2,000** requests served through a failed release and its rollback                                                                                                                                                                        |
+| LLM serving | time to first token from 13.0 to **5.1 s** (**2.5x**) and output from 4.0 to **7.6 tokens/s** with Q4_0 weights; median first token **4x** sooner with llm-d's cache-aware routing                                                                  |
+| Agent fleet | 20 conversations in **57 MiB** on 3 workers, against 140–300 MiB as a pod each; a conversation starts in **2.06 s**                                                                                                                                 |
+| Tests | **100%** line and branch coverage on the APIs, **86.2%** mutation score                                                                                                                                                                             |
+| Fraud detection model | test PR-AUC **0.028** against a 1.6% fraud rate (1.77x chance), on a time-ordered split; [why it's low](#about-the-models-score)                                                                                                                    |
 
 ### About the model's score
 
@@ -169,7 +171,7 @@ coordinator why a payment was flagged. The sandboxed coordinator asks two sandbo
 and they answer from the same features and the same model, through MCP tools.
 
 
-### From a push to production
+### Production deployment
 
 ```mermaid
 flowchart TB
