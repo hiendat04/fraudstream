@@ -52,8 +52,6 @@ POSTGRES_WINDOW_COLUMNS = {
     "feat_merchant_risk_rolling": "feature_date",
     "feat_customer_total_orders_90d": "event_timestamp",
 }
-# These reference fact_transactions, so they keep exactly the windowed facts' transactions.
-POSTGRES_FACT_KEYED_TABLES = {"fact_transaction_quality_issue"}
 DEFAULT_OUTPUT_DIR = Path("data/gold")
 DEFAULT_WRITE_MODE = "overwrite"
 SUMMARY_FILE_NAME = "_gold_transactions_summary.json"
@@ -65,13 +63,11 @@ CORE_GOLD_TABLE_NAMES = (
     "dim_date",
     "dim_city",
     "dim_channel",
-    "dim_quality_issue",
     "dim_merchant_category",
     "dim_customer",
     "dim_account",
     "dim_merchant",
     "fact_transactions",
-    "fact_transaction_quality_issue",
     "fact_customer_daily",
     "fact_account_daily",
     "fact_merchant_daily",
@@ -84,23 +80,7 @@ OFFLINE_FEATURE_TABLE_NAMES = (
     "feat_merchant_risk_rolling",
 )
 
-QUALITY_ISSUE_DEFINITIONS = (
-    ("missing_transaction_id", "quarantine", "silver", "Transaction ID is missing or blank."),
-    ("missing_account_id", "quarantine", "silver", "Account ID is missing or blank."),
-    ("missing_customer_id", "quarantine", "silver", "Customer ID is missing or blank."),
-    ("invalid_amount", "quarantine", "silver", "Amount cannot be parsed as a valid decimal value."),
-    ("negative_amount", "quarantine", "silver", "Amount is negative."),
-    ("invalid_event_time", "quarantine", "silver", "Event timestamp cannot be parsed."),
-    ("invalid_fraud_label", "quarantine", "silver", "Fraud label is not a valid boolean flag."),
-    ("unexpected_currency", "warning", "silver", "Currency is outside the expected generated values."),
-    ("unexpected_channel", "warning", "silver", "Channel is outside the expected generated values."),
-    ("unexpected_status", "warning", "silver", "Transaction status is outside the expected values."),
-    ("negative_arrival_delay", "warning", "silver", "Source creation time is before event time."),
-    ("late_arrival", "warning", "silver", "Source creation time is more than the expected delay after event time."),
-    ("missing_evolved_value", "warning", "silver", "A schema-evolved field is missing on a row where it is expected."),
-)
-
-# Each table's columns, used for both the Iceberg and the PostgreSQL write, so the two agree.
+# Each table's columns, used for both the Iceberg and the PostgreSQL write, so they match.
 GOLD_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "dim_date": (
         "date_key",
@@ -129,13 +109,6 @@ GOLD_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "channel_group",
         "is_digital",
         "is_card_present",
-        "description",
-        "_gold_processed_at",
-    ),
-    "dim_quality_issue": (
-        "quality_issue_code",
-        "severity",
-        "layer_origin",
         "description",
         "_gold_processed_at",
     ),
@@ -241,12 +214,6 @@ GOLD_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
         "duplicate_record_count",
         "_bronze_raw_record_hash",
         "_silver_processed_at",
-        "_gold_processed_at",
-    ),
-    "fact_transaction_quality_issue": (
-        "transaction_id",
-        "quality_issue_code",
-        "issue_position",
         "_gold_processed_at",
     ),
     "fact_customer_daily": (
@@ -494,13 +461,11 @@ class GoldBuildFrames:
     dim_date: Any
     dim_city: Any
     dim_channel: Any
-    dim_quality_issue: Any
     dim_merchant_category: Any
     dim_customer: Any
     dim_account: Any
     dim_merchant: Any
     fact_transactions: Any
-    fact_transaction_quality_issue: Any
     fact_customer_daily: Any
     fact_account_daily: Any
     fact_merchant_daily: Any
@@ -630,7 +595,6 @@ def _build_gold_frames(
     dim_date = _build_dim_date(silver_dataframe)
     dim_city = _build_dim_city(silver_dataframe, processed_at)
     dim_channel = _build_dim_channel(silver_dataframe, processed_at)
-    dim_quality_issue = _build_dim_quality_issue(spark, processed_at)
     dim_merchant_category = _build_dim_merchant_category(silver_dataframe, processed_at)
     dim_customer = _build_dim_customer(silver_dataframe, dim_city, processed_at)
     dim_account = _build_dim_account(silver_dataframe, dim_customer, processed_at)
@@ -645,7 +609,6 @@ def _build_gold_frames(
         dim_merchant_category=dim_merchant_category,
         processed_at=processed_at,
     )
-    fact_transaction_quality_issue = _build_fact_transaction_quality_issue(fact_transactions)
     fact_customer_daily = _build_fact_customer_daily(fact_transactions)
     fact_account_daily = _build_fact_account_daily(fact_transactions)
     fact_merchant_daily = _build_fact_merchant_daily(fact_transactions)
@@ -672,13 +635,11 @@ def _build_gold_frames(
         dim_date=dim_date,
         dim_city=dim_city,
         dim_channel=dim_channel,
-        dim_quality_issue=dim_quality_issue,
         dim_merchant_category=dim_merchant_category,
         dim_customer=dim_customer,
         dim_account=dim_account,
         dim_merchant=dim_merchant,
         fact_transactions=fact_transactions,
-        fact_transaction_quality_issue=fact_transaction_quality_issue,
         fact_customer_daily=fact_customer_daily,
         fact_account_daily=fact_account_daily,
         fact_merchant_daily=fact_merchant_daily,
@@ -761,18 +722,6 @@ def _build_dim_channel(silver_dataframe: Any, processed_at: datetime) -> Any:
         .select(*GOLD_TABLE_COLUMNS["dim_channel"])
     )
 
-
-def _build_dim_quality_issue(spark: Any, processed_at: datetime) -> Any:
-    from pyspark.sql import functions as spark_functions
-
-    return (
-        spark.createDataFrame(
-            QUALITY_ISSUE_DEFINITIONS,
-            ["quality_issue_code", "severity", "layer_origin", "description"],
-        )
-        .withColumn("_gold_processed_at", spark_functions.lit(processed_at).cast("timestamp"))
-        .select(*GOLD_TABLE_COLUMNS["dim_quality_issue"])
-    )
 
 def _build_dim_merchant_category(silver_dataframe: Any, processed_at: datetime) -> Any:
     from pyspark.sql import functions as spark_functions
@@ -948,21 +897,6 @@ def _build_fact_transactions(
         .join(dim_merchant_category.select("merchant_category_key", "merchant_category"), "merchant_category", "left")
         .withColumn("_gold_processed_at", spark_functions.lit(processed_at).cast("timestamp"))
         .select(*GOLD_TABLE_COLUMNS["fact_transactions"])
-    )
-
-
-def _build_fact_transaction_quality_issue(fact_transactions: Any) -> Any:
-    from pyspark.sql import functions as spark_functions
-
-    return (
-        fact_transactions.select(
-            "transaction_id",
-            spark_functions.posexplode("quality_issue_codes").alias("issue_position_zero", "quality_issue_code"),
-            "_gold_processed_at",
-        )
-        .where(spark_functions.col("quality_issue_code").isNotNull())
-        .withColumn("issue_position", (spark_functions.col("issue_position_zero") + spark_functions.lit(1)).cast("int"))
-        .select(*GOLD_TABLE_COLUMNS["fact_transaction_quality_issue"])
     )
 
 
@@ -1542,13 +1476,11 @@ def _write_gold_tables(frames: GoldBuildFrames, config: GoldTransactionsConfig) 
         ("dim_date", frames.dim_date, ()),
         ("dim_city", frames.dim_city, ()),
         ("dim_channel", frames.dim_channel, ()),
-        ("dim_quality_issue", frames.dim_quality_issue, ()),
         ("dim_merchant_category", frames.dim_merchant_category, ()),
         ("dim_customer", frames.dim_customer, ()),
         ("dim_account", frames.dim_account, ()),
         ("dim_merchant", frames.dim_merchant, ()),
         ("fact_transactions", frames.fact_transactions, ("event_date",)),
-        ("fact_transaction_quality_issue", frames.fact_transaction_quality_issue, ()),
         ("fact_customer_daily", frames.fact_customer_daily, ("feature_date",)),
         ("fact_account_daily", frames.fact_account_daily, ("feature_date",)),
         ("fact_merchant_daily", frames.fact_merchant_daily, ("feature_date",)),
@@ -1595,14 +1527,7 @@ def _postgres_rows(spark: Any, config: GoldTransactionsConfig, table_name: str, 
 
     if table_name in POSTGRES_WINDOW_COLUMNS:
         return postgres_window(spark.table(config.gold_table_name(table_name)), POSTGRES_WINDOW_COLUMNS[table_name], config.postgres_days)
-    if table_name in POSTGRES_FACT_KEYED_TABLES:
-        return windowed_to_facts(spark, config.gold_table_name, table_name, config.postgres_days)
     return dataframe
-
-
-def windowed_to_facts(spark: Any, gold_table_name: Any, table_name: str, days: int) -> Any:
-    facts = postgres_window(spark.table(gold_table_name("fact_transactions")), "event_date", days)
-    return spark.table(gold_table_name(table_name)).join(facts.select("transaction_id"), "transaction_id", "left_semi")
 
 
 def _select_gold_columns(dataframe: Any, table_name: str) -> Any:

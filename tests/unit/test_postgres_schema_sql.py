@@ -38,7 +38,6 @@ class PostgresSchemaSqlTest(unittest.TestCase):
     def test_includes_gold_snowflake_tables(self) -> None:
         expected_tables = [
             "gold.fact_transactions",
-            "gold.fact_transaction_quality_issue",
             "gold.dim_customer",
             "gold.dim_account",
             "gold.dim_merchant",
@@ -46,7 +45,6 @@ class PostgresSchemaSqlTest(unittest.TestCase):
             "gold.dim_city",
             "gold.dim_date",
             "gold.dim_channel",
-            "gold.dim_quality_issue",
             "gold.fact_customer_daily",
             "gold.fact_account_daily",
             "gold.fact_merchant_daily",

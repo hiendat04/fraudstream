@@ -44,7 +44,6 @@ class TransactionLabelsTest(TestCase):
                     processed_at=None,
                     warehouse=WarehouseConfig(uri=f"file://{warehouse_dir}"),
                     iceberg=iceberg,
-                    write_to_postgres=False,
                 )
             )
 
@@ -86,7 +85,6 @@ class TransactionLabelsTest(TestCase):
                         write_mode="overwrite",
                         warehouse=WarehouseConfig(uri=f"file://{warehouse_dir}"),
                         iceberg=iceberg,
-                        write_to_postgres=False,
                     )
                 )
 

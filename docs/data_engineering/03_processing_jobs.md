@@ -32,7 +32,7 @@ flowchart LR
 | `fraudstream_bronze_to_silver_gold` · `build_silver` | `jobs.silver.transactions` | Bronze | `silver.stg_transactions`, `silver.stg_transaction_quality_issues` | newest 1 day |
 | `fraudstream_bronze_to_silver_gold` · `build_core_gold` | `jobs.gold.transactions` | Silver | `gold.dim_*`, `gold.fact_*` | facts: newest 7 days; dimensions: all |
 | `fraudstream_offline_features` · `build_offline_features` | `jobs.gold.offline_features` | Gold facts | `gold.feat_customer_rolling`, `feat_customer_total_orders_90d`, `feat_merchant_risk_rolling` | newest 7 days |
-| `fraudstream_offline_features` · `build_transaction_labels` | `jobs.gold.transaction_labels` | label CSVs | `gold.transaction_labels` | newest 7 days |
+| `fraudstream_offline_features` · `build_transaction_labels` | `jobs.gold.transaction_labels` | label CSVs | `iceberg.gold.transaction_labels` | — |
 
 Iceberg keeps all 650 million rows. PostgreSQL only serves the dashboards and
 the API, so each job copies just a recent window into it
@@ -323,8 +323,7 @@ It builds the star schema from the newest 120 days of Silver
 - There is exactly one label per payment: 650,000,000 rows, all with distinct
   ids.
 - 1.55% of the payments are fraud.
-- PostgreSQL keeps 7,060,952 labels, the same count as the 7 days of
-  `fact_transactions` there.
+- This run also wrote a PostgreSQL copy. The current job writes labels to Iceberg only.
 
 ### How the tuned settings reach Airflow
 

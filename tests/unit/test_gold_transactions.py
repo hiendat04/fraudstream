@@ -68,12 +68,13 @@ class GoldTransactionsTest(TestCase):
             self.assertEqual(set(fact_rows), {"txn_001", "txn_002", "txn_003", "txn_004", "txn_005"})
             self.assertEqual(fact_rows["txn_003"]["merchant_dim_id"], "UNKNOWN")
             self.assertEqual(fact_rows["txn_002"]["quality_issue_count"], 1)
+            self.assertEqual(len(fact_rows["txn_002"]["quality_issue_codes"]), 1)
+            self.assertNotIn("fact_transaction_quality_issue", {table.table_name for table in result.table_results})
 
             self.assertEqual(len(_read_iceberg_rows("iceberg.gold.dim_customer", iceberg.warehouse_uri)), 2)
             self.assertEqual(len(_read_iceberg_rows("iceberg.gold.dim_account", iceberg.warehouse_uri)), 2)
             self.assertEqual(len(_read_iceberg_rows("iceberg.gold.dim_merchant", iceberg.warehouse_uri)), 3)
             self.assertEqual(len(_read_iceberg_rows("iceberg.gold.dim_date", iceberg.warehouse_uri)), 3)
-            self.assertEqual(len(_read_iceberg_rows("iceberg.gold.fact_transaction_quality_issue", iceberg.warehouse_uri)), 1)
             self.assertEqual(len(_read_iceberg_rows("iceberg.gold.fact_customer_daily", iceberg.warehouse_uri)), 5)
             self.assertEqual(len(_read_iceberg_rows("iceberg.gold.fact_account_daily", iceberg.warehouse_uri)), 4)
 
@@ -189,7 +190,7 @@ class GoldTransactionsTest(TestCase):
 
 
     def test_postgres_keeps_whole_dimensions_and_the_newest_facts(self) -> None:
-        """Dimensions go to PostgreSQL whole; facts and the tables keyed to them keep the newest day."""
+        """PostgreSQL keeps whole dimensions and the newest day of facts."""
 
         from unittest.mock import patch
 
@@ -220,8 +221,6 @@ class GoldTransactionsTest(TestCase):
             newest = max(row["event_date"] for row in facts)
             self.assertTrue(all(row["event_date"] == newest for row in facts))
             self.assertLess(len(facts), iceberg_rows["fact_transactions"])
-            fact_ids = {row["transaction_id"] for row in facts}
-            self.assertLessEqual({row["transaction_id"] for row in written["fact_transaction_quality_issue"]}, fact_ids)
             self.assertEqual(result.to_dict()["tables"][0]["postgres_rows"], iceberg_rows["dim_date"])
 
     def test_from_date_builds_gold_only_from_recent_silver_rows(self) -> None:
@@ -250,10 +249,6 @@ class GoldTransactionsTest(TestCase):
             fact_dates = {row["event_date"] for row in written["fact_transactions"]}
             self.assertIn(date(2026, 1, 2), fact_dates)
             self.assertNotIn(date(2026, 1, 1), fact_dates)
-            fact_ids = {row["transaction_id"] for row in written["fact_transactions"]}
-            self.assertLessEqual(
-                {row["transaction_id"] for row in written["fact_transaction_quality_issue"]}, fact_ids
-            )
             self.assertEqual(result.to_dict()["from_date"], "2026-01-02")
             self.assertEqual(result.to_dict()["silver_row_count"], len(written["fact_transactions"]))
 
@@ -524,15 +519,14 @@ class PostgresWindowRulesTest(TestCase):
     def test_window_keeps_dimensions_whole(self) -> None:
         import re
 
-        from fraudstream.jobs.gold.transactions import POSTGRES_FACT_KEYED_TABLES, POSTGRES_WINDOW_COLUMNS
+        from fraudstream.jobs.gold.transactions import POSTGRES_WINDOW_COLUMNS
 
         schema = (Path(__file__).parents[2] / "infra/postgres/init/001_create_fraudstream_schema.sql").read_text()
-        tables = set(re.findall(r"CREATE TABLE IF NOT EXISTS gold\.(\w+)", schema)) - {"transaction_labels"}
-        windowed = set(POSTGRES_WINDOW_COLUMNS) | POSTGRES_FACT_KEYED_TABLES
+        tables = set(re.findall(r"CREATE TABLE IF NOT EXISTS gold\.(\w+)", schema))
+        windowed = set(POSTGRES_WINDOW_COLUMNS)
 
         self.assertFalse({table for table in windowed if table.startswith("dim_")})
         self.assertEqual({table for table in tables if not table.startswith("dim_")}, windowed)
-        self.assertFalse(set(POSTGRES_WINDOW_COLUMNS) & POSTGRES_FACT_KEYED_TABLES)
 
 
 if __name__ == "__main__":
