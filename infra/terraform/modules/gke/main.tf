@@ -38,8 +38,7 @@ resource "google_container_cluster" "this" {
     service_account = google_service_account.nodes.email
   }
 
-  # The platform's own Fluent Bit ships pod logs to Elasticsearch. GKE's log agent would
-  # reserve another 105m on each node, out of the 4 vCPU the platform has.
+  # Disable GKE logging agent because Fluent Bit already ships pod logs.
   logging_config {
     enable_components = []
   }

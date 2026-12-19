@@ -1,5 +1,4 @@
-# GKE's CPU requests for KServe (bootstrap.sh). The defaults are 100m each, and the
-# node agent runs on every node.
+# Lower KServe CPU requests; the node agent runs on every node.
 ---
 apiVersion: apps/v1
 kind: Deployment

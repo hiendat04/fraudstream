@@ -89,7 +89,7 @@ def tool_calls(result: dict) -> list[str]:
 
 
 async def ask(client: httpx.AsyncClient, url: str, text: str, context_id: str | None = None) -> Answer:
-    # A session of its own: a sandboxed agent refuses a request without one, and gives each its own actor.
+    # Give each sandboxed agent its own session and actor.
     response = await client.post(url, json=message_request(text, uuid4().hex, context_id or uuid4().hex))
     if response.status_code != 200:
         raise A2AError(f"{response.status_code}: {response.text[:200]}")
@@ -109,7 +109,7 @@ def numbers(text: str) -> list[float]:
 def close(number: float, value: float) -> bool:
     """Whether a number in an answer is within 1% of the tool's value."""
 
-    # Multiplied out, so the 1% boundary is exact for whole numbers instead of depending on float rounding.
+    # Use integer arithmetic for the exact 1% boundary.
     return abs(number - value) * 100 <= TOLERANCE_PERCENT * abs(value)
 
 

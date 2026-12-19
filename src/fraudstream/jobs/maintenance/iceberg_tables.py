@@ -73,11 +73,10 @@ def compact_table(spark: Any, table: str, target_file_bytes: int = TARGET_FILE_B
         f"'target-file-size-bytes', '{target_file_bytes}', "
         # Iceberg skips fewer than 5 files by default; any two small files are worth merging.
         "'min-input-files', '2', "
-        # Flink's upserts leave delete files: rewrite every data file one applies to, and drop the equality deletes
-        # that no longer apply to any file.
+        # Rewrite files affected by equality deletes and drop obsolete deletes.
         "'delete-file-threshold', '1', 'remove-dangling-deletes', 'true'))",
     )
-    # Position deletes still name the files just rewritten; rewriting them all drops the entries for files gone.
+    # Rewrite position deletes after replacing their data files.
     deletes = _call(
         spark, f"{catalog}.system.rewrite_position_delete_files(table => '{name}', options => map('rewrite-all', 'true'))"
     )
@@ -99,7 +98,6 @@ def zorder_table(spark: Any, table: str, columns: Sequence[str], where: str | No
     rewrite = (
         f"{catalog}.system.rewrite_data_files(table => '{name}', strategy => 'sort', "
         f"sort_order => 'zorder({','.join(columns)})', "
-        # Iceberg z-orders text by its first 8 bytes by default; every id starts with "cust_00" or "merch_00".
         f"options => map('rewrite-all', 'true', 'var-length-contribution', '{ZORDER_TEXT_BYTES}'){only})"
     )
     previous = {row.key: row.value for row in spark.sql(f"SHOW TBLPROPERTIES {table}").collect()}.get(ROW_GROUP_PROPERTY)

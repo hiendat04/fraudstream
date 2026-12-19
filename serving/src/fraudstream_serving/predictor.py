@@ -49,8 +49,6 @@ class FraudPredictor(Model):
         if self.tracking_uri:
             mlflow.set_tracking_uri(self.tracking_uri)
 
-        # The xgboost loader gives back the classifier, which can report how
-        # likely fraud is. The general loader only returns yes or no.
         self.model = mlflow.xgboost.load_model(self.model_uri)
         self.feature_names = list(self.model.get_booster().feature_names)
 
@@ -62,8 +60,7 @@ class FraudPredictor(Model):
             self.version = str(packaged["version"])
             self.threshold = packaged.get("threshold")
         elif reference is not None:
-            # The threshold training chose is logged on the version's run. Each
-            # version keeps its own, so its flag rate is measured the way it decides.
+            # Use each model version’s logged threshold.
             client = mlflow.MlflowClient(self.tracking_uri)
             name, version = reference
             if version.startswith("@"):
@@ -83,12 +80,10 @@ class FraudPredictor(Model):
 
         missing = [name for name in self.feature_names if name not in frame.columns]
         if missing:
-            # InvalidInput answers 400. A plain error would answer 500, which
-            # tells the caller the server broke rather than the request.
+            # Return HTTP 400 for invalid requests.
             raise InvalidInput(f"these fields are missing from the request: {', '.join(missing)}")
 
-        # A payment without history sends nulls. pandas makes a column of only
-        # nulls into text, which the model refuses; as numbers they are missing values.
+        # Convert all-null feature columns to numeric missing values.
         ordered = frame[self.feature_names].apply(pd.to_numeric)
         scores = self.model.predict_proba(ordered)[:, 1]
         return {

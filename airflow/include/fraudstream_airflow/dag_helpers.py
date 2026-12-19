@@ -11,8 +11,7 @@ from fraudstream.orchestration.validation import validate_source_manifest
 
 SPARK_POOL = "fraudstream_spark"
 
-# The jobs read their credentials from the environment. Airflow fills these in from
-# connections it reads from Vault, and masks the passwords in logs and rendered fields.
+# Airflow injects Vault credentials and masks passwords.
 CREDENTIALS_ENV = {
     "POSTGRES_USER": "{{ conn.postgres.login }}",
     "POSTGRES_PASSWORD": "{{ conn.postgres.password }}",
@@ -25,7 +24,7 @@ CREDENTIALS_ENV = {
     "GATEWAY_USER": "{{ conn.gateway.login }}",
     "GATEWAY_PASSWORD": "{{ conn.gateway.password }}",
 }
-# A Python task has no environment of its own to fill, so it gets the keys as arguments.
+# Python tasks receive credentials as arguments.
 LAKEFS_KWARGS = {
     "lakefs_access_key": "{{ conn.lakefs.login }}",
     "lakefs_secret_key": "{{ conn.lakefs.password }}",
@@ -43,7 +42,6 @@ DEFAULT_ARGS = {
     "retry_delay": timedelta(minutes=2),
     "retry_exponential_backoff": True,
     "max_retry_delay": timedelta(minutes=10),
-    # Only BashOperators take these; append_env keeps the rest of the worker's environment.
     "env": CREDENTIALS_ENV,
     "append_env": True,
 }

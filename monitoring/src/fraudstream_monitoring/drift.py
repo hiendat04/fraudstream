@@ -14,8 +14,7 @@ from fraudstream_monitoring.summary import DriftSummary
 MIN_ROWS = 1000
 SEVERITY = {"stable": 0, "warning": 1, "drift": 2}
 
-# A week is about 7 million payments, and Feast's point-in-time join over all of them
-# takes hours. 2% is about 140,000 payments, plenty for PSI and the performance estimate.
+# Sample 2% of weekly payments for PSI and performance estimates, about 140k rows.
 SAMPLE_PERCENT = 2
 
 

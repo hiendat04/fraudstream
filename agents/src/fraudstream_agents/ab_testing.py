@@ -100,7 +100,7 @@ def read_variants(client: httpx.Client, kind: str, window: str) -> tuple[Variant
         pushed = series(client, 'max by (agent) (push_time_seconds{job="agent_golden"})', "agent")
 
         def agent_variant(name: str) -> Variant:
-            # The golden set is pushed under the agent's Kubernetes name, its spans carry the name with underscores.
+            # Golden sets use Kubernetes names; spans use underscores.
             agent = name.replace("_", "-")
             passed, failed_golden = golden.get((agent, "passed")), golden.get((agent, "failed"))
             asked = None if passed is None or failed_golden is None else int(passed + failed_golden)

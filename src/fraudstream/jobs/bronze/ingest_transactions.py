@@ -681,7 +681,7 @@ def _add_bronze_metadata(
     row_window = Window.partitionBy(CSV_SOURCE_PATH_COLUMN).orderBy(spark_functions.monotonically_increasing_id())
     metadata_dataframe = metadata_dataframe.withColumn("_source_row_number", spark_functions.row_number().over(row_window))
 
-    # Every raw column takes part, present or not, so a row's hash doesn't depend on which files ran with it.
+    # Hash all raw columns, including missing ones, for stable row hashes.
     hash_fields = [
         spark_functions.coalesce(spark_functions.col(column_name), spark_functions.lit(RAW_HASH_NULL_TOKEN))
         if column_name in metadata_dataframe.columns

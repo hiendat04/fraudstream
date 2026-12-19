@@ -144,8 +144,7 @@ def add_probes(server: MCPServer, apis: list[Api]) -> None:
 
     @server.custom_route("/readyz", methods=["GET"], include_in_schema=False)
     async def readyz(request: Request) -> JSONResponse:
-        # A pod that cannot reach its API cannot answer any tool. A release with a wrong
-        # API URL never becomes ready, so Helm rolls it back.
+        # Fail readiness if the upstream API is unreachable.
         for api in apis:
             if not await api.is_ready():
                 return JSONResponse({"status": "not ready", "reason": f"the {api.name} does not answer"}, 503)

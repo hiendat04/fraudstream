@@ -11,8 +11,7 @@ import httpx
 from fraudstream_agents.a2a import A2AError, Answer, agent_url, ask
 from fraudstream_agents.evals import GOLDEN_QUESTIONS, VARIANTS, GoldenQuestion, problems, questions_for
 
-# The model has one slot, so questions sent together queue behind each other, and the
-# coordinator's question waits for two specialists in turn.
+# One model slot serializes questions and specialist calls.
 ANSWER_TIMEOUT_SECONDS = 900
 RETRY_SECONDS = 2
 

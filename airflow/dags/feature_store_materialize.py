@@ -36,8 +36,6 @@ with DAG(
 
         materialize_features = BashOperator(
             task_id="materialize_features",
-            # Feast's Spark offline store starts a local Spark session, so this
-            # shares the pool that already serializes the batch Spark jobs.
             pool=SPARK_POOL,
             bash_command=(
                 "set -euo pipefail\n"

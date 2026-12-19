@@ -1,5 +1,4 @@
-# GKE's CPU requests for Knative Serving (bootstrap.sh). The activator scales by CPU
-# percentage, so it keeps more than the rest; the webhook, which also does, keeps 100m.
+# Keep higher CPU requests for the activator and webhook autoscalers.
 ---
 apiVersion: apps/v1
 kind: Deployment

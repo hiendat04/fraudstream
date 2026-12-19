@@ -40,7 +40,6 @@ from fraudstream.jobs.warehouse import (
 
 
 APP_NAME = "FraudStreamGoldTransactions"
-# PostgreSQL keeps the newest days of these tables, by this date column; the dimensions stay whole.
 POSTGRES_WINDOW_COLUMNS = {
     "fact_transactions": "event_date",
     "fact_customer_daily": "feature_date",
@@ -489,7 +488,7 @@ def build_gold_transactions(config: GoldTransactionsConfig) -> GoldTransactionsR
         silver_rows = spark.table(config.silver_table)
         if config.from_date is not None:
             silver_rows = silver_rows.where(silver_rows.event_date >= config.from_date)
-        # The Gold checks compare the fact table with this, since a from-date build reads only part of Silver.
+        # Compare Gold against the Silver rows read by this build.
         silver_row_count = silver_rows.count()
         silver_dataframe = _prepare_silver_dataframe(silver_rows)
         frames = _build_gold_frames(

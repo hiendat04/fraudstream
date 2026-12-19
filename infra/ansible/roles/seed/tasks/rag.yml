@@ -13,7 +13,6 @@
     dest: "{{ seed_remote_dir }}/rag_index.dump"
     mode: "0600"
 
-# The dump has the rag schema only; its vector columns need the extension, which lives in public.
 - name: Enable pgvector on the VM
   ansible.builtin.command: >-
     {{ pgvector_exec }} psql -d llm -c "create extension if not exists vector"

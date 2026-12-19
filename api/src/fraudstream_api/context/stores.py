@@ -104,8 +104,7 @@ class ContextStores:
             password=settings.pgvector_password.get_secret_value(),
             connect_timeout=1,
         )
-        # Opens no connection until the first device is asked for, so a stopped
-        # Memgraph never stops this API from starting.
+        # Connect to Memgraph lazily so startup works when it is down.
         self._graph = AsyncGraphDatabase.driver(settings.memgraph_uri, auth=("", ""), connection_timeout=1)
 
     async def start(self) -> None:

@@ -1,7 +1,5 @@
-# The platform VM's changes to docker-compose.yml. Ansible writes the variables to .env.
-#   docker compose -f docker-compose.yml -f docker-compose.cloud.yml --profile orchestration \
-#     --profile feature-store --profile ci up -d
-# Ports bind to the VM's internal IP only: the cluster's pods and NGINX reach them, the internet doesn't.
+# Cloud overrides for docker-compose.yml. Ansible writes settings to .env.
+# Ports bind to the VM's internal IP for cluster and NGINX access.
 x-airflow-cloud: &airflow-cloud
   environment:
     PUSHGATEWAY_URL: "https://pushgateway.${FRAUDSTREAM_DOMAIN:?}"
@@ -67,6 +65,6 @@ services:
       FRAUDSTREAM_IMAGE_REGISTRY: "${FRAUDSTREAM_IMAGE_REGISTRY:?}"
     ports: !override
       - "${FRAUDSTREAM_VM_IP:?}:18086:8080"
-    # The VM has no kind network.
+    # Remove the kind network on GKE.
     networks: !reset
       - default

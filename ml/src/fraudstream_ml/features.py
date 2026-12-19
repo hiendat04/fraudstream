@@ -45,8 +45,7 @@ CATEGORICAL_ENCODINGS: dict[str, tuple[str, ...]] = {
     "city": CITIES,
 }
 
-# Attributes of the transaction being scored rather than aggregates of its
-# entities' past, so they are known at scoring time and carry no leakage.
+# Current transaction attributes are available at scoring time.
 REQUEST_TIME_NUMERIC = ("amount", "event_hour")
 
 AVAILABILITY_FLAGS: dict[str, str] = {

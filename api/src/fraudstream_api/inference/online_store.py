@@ -78,8 +78,7 @@ class FeastReader:
 
     async def is_ready(self) -> bool:
         try:
-            # redis-py retries a refused connection, which can take several
-            # seconds. The readiness probe gives up well before its own timeout.
+            # Keep Redis readiness checks within the probe timeout.
             return bool(await asyncio.wait_for(self._ping.ping(), timeout=READY_TIMEOUT))
         except (RedisError, TimeoutError):
             return False

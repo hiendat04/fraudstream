@@ -1,9 +1,4 @@
-# One image for every step of the training pipeline. It carries the training
-# package plus a Spark that can read the Iceberg lakehouse, because the first
-# step pulls features out of Feast before anything can be trained.
-#
-# Build from the repository root:
-#   docker build -f k8s/Dockerfile.ml -t fraudstream-ml:dev .
+# Training image with Spark and Feast for Iceberg feature retrieval.
 FROM python:3.12-slim
 
 RUN apt-get update \
@@ -15,8 +10,7 @@ ENV JAVA_HOME=/usr/lib/jvm/default-java
 ENV PYTHONPATH=/opt/fraudstream/ml/src
 ENV FEAST_REPO_PATH=/opt/fraudstream/feature_store/feature_repo
 
-# XGBoost pulls in about 300 MB of NVIDIA GPU libraries; training runs on CPU, so they're
-# removed in the same step and never reach a layer.
+# Strip unused NVIDIA libraries during the CPU-only build.
 RUN pip install --no-cache-dir \
     "feast[spark,postgres,redis]==0.66.0" \
     "pyspark==4.1.2" \
@@ -28,8 +22,7 @@ RUN pip install --no-cache-dir \
     "mlflow==3.16.0" \
     && pip freeze | grep -i '^nvidia-' | cut -d= -f1 | xargs -r pip uninstall --yes
 
-# The Spark jars, fetched at build time: a fresh pod has an empty Ivy cache and would
-# otherwise download them from Maven on every run.
+# Cache Spark jars at build time to avoid downloads on pod startup.
 RUN python -c "\
 from pyspark.sql import SparkSession; \
 SparkSession.builder.master('local[1]').appName('jar-prefetch') \

@@ -146,7 +146,7 @@ def validate_core_gold_summary(
             f"Gold summary is missing core tables: {', '.join(missing_tables)}"
         )
     fact_rows = table_counts["fact_transactions"]
-    # A Gold build from a date reads only Silver's newest days, and records how many rows that was.
+    # Record the Silver row count for incremental Gold builds.
     if summary.get("from_date"):
         silver_rows = _required_int(summary, "silver_row_count")
     else:

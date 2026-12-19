@@ -161,16 +161,14 @@ def main() -> int:
         ).stdout.strip()
         return int(out) if out else None
 
-    # Watching a share the cluster doesn't serve measures nothing. The deploy pipeline
-    # starts the rollout once it has applied the commit.
+    # Start measuring only after deployment applies the split.
     if live_percent() != current:
         print(f"the cluster serves {live_percent()}%, Git says {current}%: the deploy has not applied it yet")
         return EXIT[STOPPED]
 
     @contextlib.contextmanager
     def split_lock():
-        # The deploy pipeline takes the same lock to apply the model, so the two never
-        # change the split at once.
+        # Share the deployment lock when changing traffic splits.
         if not arguments.lock:
             yield
             return
@@ -193,9 +191,7 @@ def main() -> int:
             raise Unhealthy(f"the versions answering do not match the split at {percent}%")
 
     def roll_back(message: str) -> None:
-        # A rollback runs when something is already wrong, often with the cluster
-        # struggling too, so it must never crash. Once the 0% commit is pushed, Git says
-        # 0% and the next deploy applies it even if this apply or check did not finish.
+        # Once pushed, the 0% traffic split is reapplied on the next deploy if rollback fails.
         try:
             ship(rolled_back(manifest.read_text()), message, 0)
         except (subprocess.CalledProcessError, Unhealthy) as reason:

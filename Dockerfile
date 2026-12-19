@@ -11,8 +11,7 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /app
 
-# Install locked third-party dependencies before copying source code so this
-# expensive layer is reused when only application code changes.
+# Cache dependencies separately from application code.
 COPY pyproject.toml uv.lock ./
 RUN uv sync \
     --frozen \
@@ -30,8 +29,6 @@ RUN uv sync \
 
 FROM python:3.14-slim-bookworm AS runtime
 
-# Spark 4 requires a JVM. The package exposes a stable JAVA_HOME symlink on
-# both amd64 and arm64 Debian images.
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends default-jre-headless \
     && rm -rf /var/lib/apt/lists/*
@@ -60,6 +57,4 @@ RUN mkdir -p data reports \
 
 USER fraudstream
 
-# This is a batch CLI image rather than a long-running network service.
-# Override CMD with any installed fraudstream-* command.
 CMD ["fraudstream-generate-offline", "--help"]

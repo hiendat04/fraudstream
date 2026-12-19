@@ -80,8 +80,6 @@ def fraud_training_pipeline(
         validation_end=validation_end,
     )
 
-    # The baseline exists to prove the bigger model earns its complexity, so it
-    # runs beside the real training rather than after it.
     baseline = train_baseline(
         train=splits.outputs["train"],
         feature_names=prepared.outputs["feature_names"],
@@ -117,8 +115,7 @@ def fraud_training_pipeline(
         evaluation=evaluated.outputs["threshold_out"],
     )
 
-    # Records the model against the data version it came from, so a model
-    # version can be traced back to the rows it was trained on.
+    # Record the training data version for lineage.
     register_model(
         xgboost_model=distributed.outputs["model"],
         evaluation=evaluated.outputs["threshold_out"],

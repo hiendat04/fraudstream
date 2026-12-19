@@ -1,13 +1,7 @@
-# Serves the fraud model behind KServe. Kept apart from Dockerfile.ml, which
-# carries Spark and Feast and is over 5 GB. This one starts on demand, so its
-# size is what a waiting request pays for.
-#
-# Build from the repository root:
-#   docker build -f k8s/Dockerfile.serving -t dev.local/fraudstream-serving:dev .
+# Lightweight KServe image for faster cold starts.
 FROM python:3.12-slim
 
-# kserve 0.20 needs psutil below 6.0, which has no arm64 wheel: the compiler is installed,
-# used and removed in this one step.
+# Build psutil from source on arm64 and remove the compiler.
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends gcc libc6-dev \
     && pip install --no-cache-dir \

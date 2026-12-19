@@ -93,8 +93,7 @@ def estimate(
     os.environ.setdefault("NML_DISABLE_USAGE_LOGGING", "1")
     import nannyml
 
-    # The window is one chunk whatever weekday it starts on; the reference is cut into
-    # chunks of the same size, so the alert range matches what one window can vary by.
+    # Match reference chunk size to the monitoring window.
     estimator = nannyml.CBPE(
         problem_type="classification_binary", y_pred_proba="score", y_pred="flagged", y_true="is_fraud",
         timestamp_column_name="event_timestamp", metrics=METRICS, chunk_size=len(analysis),
@@ -153,7 +152,7 @@ def reference_main(argv: Sequence[str] | None = None) -> None:
 
     rows = snapshot_rows(arguments.snapshot, arguments.start, arguments.end)
     model = load_model(f"models:/{arguments.model_name}/{arguments.model_version}", arguments.tracking_uri)
-    # An older snapshot predates later feature views; nulls are fine as long as the model never reads them.
+    # Allow missing features in older snapshots when the model does not use them.
     absent = [name for names in BATCH_FEATURE_VIEWS.values()
                 for name in names if name not in rows.columns]
     needed = [name for name in absent if name in model.feature_names]

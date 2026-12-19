@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts"
-# About 1,000 tokens of the model's 8,192, which also hold the tool schemas and the conversation.
+# Reserve most of the 8,192-token context for tools and conversation.
 MAX_PROMPT_CHARS = 4000
 # The prompt is named after its agent, whose Service name must be an RFC 1035 label.
 NAME_PATTERN = r"^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"

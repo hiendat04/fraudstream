@@ -41,8 +41,6 @@ class PushSettings:
     repo_path: str = "feature_store/feature_repo"
     bootstrap_servers: str = "localhost:9093"
     consumer_group: str = "fraudstream-feast-stream-push"
-    # Flush thresholds bound both the online write latency and the size of
-    # each Iceberg append.
     batch_size: int = 10000
     flush_interval_seconds: float = 30.0
     poll_timeout_seconds: float = 1.0
@@ -122,8 +120,7 @@ def flush_batch(
 
     store.push(push_source_name, frame, to=PushMode.ONLINE)
 
-    # Built against the table's own schema: an all-None column would infer as NullType,
-    # which Iceberg can't bind to a STRING column.
+    # Use the table schema to avoid inferring NullType from all-null columns.
     ordered_rows = [tuple(row[column] for column in columns) for row in rows]
     table_schema = spark.table(table).schema
     spark.createDataFrame(ordered_rows, schema=table_schema).writeTo(table).append()
@@ -171,8 +168,7 @@ def run_stream_push(settings: PushSettings, *, max_batches: int | None = None) -
                 "bootstrap.servers": settings.bootstrap_servers,
                 "group.id": settings.consumer_group,
                 "auto.offset.reset": "earliest",
-                # Offsets are committed only after a successful flush, so a
-                # crash replays the batch instead of losing it.
+                # Commit offsets after flushing so failed batches can replay.
                 "enable.auto.commit": False,
             }
         )
@@ -184,8 +180,7 @@ def run_stream_push(settings: PushSettings, *, max_batches: int | None = None) -
         batches = 0
 
         def _stop(signum, frame):  # noqa: ARG001 - signal handler signature
-            # Without this, SIGTERM from `docker compose down` skips the
-            # finally block below and drops whatever is buffered.
+            # Flush buffered records on SIGTERM.
             nonlocal running
             running = False
 
@@ -231,8 +226,7 @@ def run_stream_push(settings: PushSettings, *, max_batches: int | None = None) -
                 if not (due or full):
                     continue
 
-                # At-least-once: a failure partway leaves the offsets uncommitted, so the
-                # whole batch is appended again on restart.
+                # Uncommitted batches replay after a crash (at-least-once).
                 flushed = _flush_pending()
                 if consumed_since_commit:
                     consumer.commit(asynchronous=False)

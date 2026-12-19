@@ -31,7 +31,6 @@ def load_model(model_uri: str, tracking_uri: str) -> ServedModel:
         version = str(client.get_model_version_by_alias(name, alias).version)
     else:
         name, version = path.rsplit("/", 1)
-    # The xgboost loader gives back the classifier, which reports how likely fraud is.
     classifier = mlflow.xgboost.load_model(f"models:/{name}/{version}")
     run = client.get_run(client.get_model_version(name, version).run_id)
     return ServedModel(

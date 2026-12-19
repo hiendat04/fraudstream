@@ -1,5 +1,4 @@
-# GKE's CPU requests for Kourier (bootstrap.sh). The defaults are 200m; the gateway
-# scales by CPU percentage, so it keeps more.
+# Keep more CPU for the gateway’s percentage-based autoscaler.
 ---
 apiVersion: apps/v1
 kind: Deployment

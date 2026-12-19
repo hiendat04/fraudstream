@@ -3,8 +3,6 @@
 -- Each case runs once with its index, then again inside a transaction that drops
 -- the index and rolls back, so the index is never really gone. The drop locks the
 -- table until the rollback, so run this when nothing else is reading it.
---
---   docker compose exec -T postgres psql -U "$POSTGRES_USER" -d fraudstream -f - < infra/postgres/benchmarks/index_benchmark.sql > data/benchmarks/index_benchmark.txt
 
 \set ON_ERROR_STOP on
 

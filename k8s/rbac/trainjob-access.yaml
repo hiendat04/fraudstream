@@ -11,8 +11,7 @@ rules:
   - apiGroups: ["trainer.kubeflow.org"]
     resources: ["trainjobs/status"]
     verbs: ["get", "list", "watch"]
-  # The client looks in the namespace before the cluster; "forbidden" here would stop it
-  # falling back to the cluster-scoped runtime.
+  # Allow namespace lookup before falling back to the cluster runtime.
   - apiGroups: ["trainer.kubeflow.org"]
     resources: ["trainingruntimes"]
     verbs: ["get", "list", "watch"]

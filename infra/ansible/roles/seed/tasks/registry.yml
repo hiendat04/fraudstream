@@ -1,4 +1,4 @@
-# Tables, not the schema: --clean would otherwise drop public, which the VM's Iceberg tables live in.
+# Restore tables only to preserve Iceberg metadata in public.
 - name: Dump the Feast registry from the local stack
   ansible.builtin.shell: >-
     {{ postgres_exec }} pg_dump -d fraudstream

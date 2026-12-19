@@ -51,8 +51,7 @@ def search(
     ).to_dict()
     if not response[JOIN_KEY]:
         return []
-    # Feast 0.66 sorts the chunk ids apart from the other columns, so each hit is paired
-    # with its id again by looking the ids up, the way a single chunk is read.
+    # Feast 0.66 sorts IDs separately; fetch each hit by ID.
     stored = store.get_online_features(
         features=features, entity_rows=[{JOIN_KEY: chunk_id} for chunk_id in response[JOIN_KEY]]
     ).to_dict()

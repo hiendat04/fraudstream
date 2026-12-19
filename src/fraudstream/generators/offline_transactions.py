@@ -850,8 +850,7 @@ def _build_quality_summary(
                 "uppercase status",
             ],
         },
-        # Every generated transaction has its own id. Distinct customers, accounts,
-        # merchants and devices are measured from the stored files by the profile job.
+        # Profile distinct entities from the stored files.
         "high_cardinality": {"approx_count_distinct_transaction_id": total.base_rows},
         "schema_evolution": {
             "schema_change_date": config.schema_change_date.isoformat(),

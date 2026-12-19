@@ -1,4 +1,3 @@
-// Globals, not def: the when expressions run in another scope and could not read a local.
 MCP_PATHS = 'mcp_servers/src mcp_servers/pyproject.toml mcp_servers/uv.lock k8s/Dockerfile.mcp k8s/mcp k8s/charts'
 AGENT_PATHS = 'agents/src agents/tools agents/pyproject.toml agents/uv.lock k8s/agents/registry.yaml k8s/agents/publish.sh cicd/deploy_agent.sh'
 CONTEXT_AGENT_PATHS = 'agents/prompts/context-agent.md k8s/agents/context-agent.yaml'
@@ -113,12 +112,7 @@ pipeline {
                                           usernameVariable: 'GATEWAY_USER',
                                           passwordVariable: 'GATEWAY_PASSWORD')]) {
           script {
-            // The rollout job commits every step. A build of an older commit must not
-            // apply its older split over a newer one; the newer commit's build applies it.
-            // The lock is the one the rollout job holds while it changes the split, so the
-            // check and the apply happen with nobody else moving the split in between.
-            // shortcut: a file lock works because both jobs run on the one built-in node;
-            // with build agents, use a Lockable Resources lock instead.
+            // Share the rollout lock to prevent stale builds from overwriting traffic splits.
             def applied = sh(returnStatus: true, script: '''
               exec 9>"$JENKINS_HOME/model-split.lock"
               flock 9
@@ -133,8 +127,7 @@ pipeline {
             if (applied != 0) {
               error("applying the model failed (exit ${applied})")
             }
-            // Only a push that changed the model manifest starts a rollout, so an
-            // unrelated commit never resumes a rollout a person has to decide on.
+            // Start rollouts only when the model manifest changes.
             def start = deploying('k8s/models/fraud-detection.yaml') && sh(returnStatus: true, script: '''
               cd monitoring && PYTHONPATH=src uv run python -m fraudstream_monitoring.rollout --should-start \
                 --policy ../k8s/models/rollout.yaml --manifest ../k8s/models/fraud-detection.yaml \
@@ -199,7 +192,6 @@ pipeline {
       when { expression { deploying('rag airflow/dags/rag_index.py airflow/Dockerfile datahub/src datahub/contracts cicd/run_dag.sh') } }
       steps {
         script {
-          // Building the image embeds one sentence with the pinned model, so a broken pin or wheel fails here.
           sh 'docker build -f airflow/Dockerfile -t "fraudstream-airflow:$TAG" -t fraudstream-airflow:local .'
           if (sh(script: 'test -d /deploy/.git', returnStatus: true) == 0) {
             unstable('AIRFLOW_PROJECT_DIR is not set, so the RAG pipeline was not run')
@@ -218,7 +210,7 @@ pipeline {
             unstable('Airflow is not running: the handbook was copied, but the pipeline was not run')
             return
           }
-          // Recreating Airflow would kill running tasks, so a person does it.
+          // Skip Airflow recreation while the RAG DAG is running.
           if (sh(script: 'test "$(docker inspect -f "{{.Image}}" fraudstream-airflow-scheduler)" = "$(docker image inspect -f "{{.Id}}" fraudstream-airflow:local)"', returnStatus: true) != 0) {
             echo 'WARNING: Airflow runs an older image. Recreate the Airflow services on the platform host when no tasks are running.'
           }
@@ -316,8 +308,7 @@ pipeline {
   }
 }
 
-// Deploy only from the deploy branch, and only what this push touched. With no
-// earlier successful build there is nothing to compare against, so deploy.
+// Deploy only from the deploy branch (main)
 def deploying(String paths) {
   if (env.BRANCH_NAME != env.DEPLOY_BRANCH) { return false }
   if (params.DEPLOY_ALL || !env.GIT_PREVIOUS_SUCCESSFUL_COMMIT) { return true }

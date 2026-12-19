@@ -21,9 +21,7 @@ def create_app(
     else:
         inference_api = Api("inference API", config.inference_api_url, config.api_timeout_seconds, transport)
         server = risk_server.build(context_api, inference_api)
-    # Stateless: no session lives in a pod, so any replica answers and a rolling update
-    # breaks no caller. host="0.0.0.0" turns off the SDK's localhost-only Host check,
-    # which would refuse agentgateway calling by the Service's name.
+    # Stateless replicas share requests; bind to all interfaces for gateway access.
     return server.streamable_http_app(stateless_http=True, json_response=True, host="0.0.0.0")
 
 

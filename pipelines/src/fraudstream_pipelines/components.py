@@ -14,8 +14,7 @@ from kfp.dsl import Dataset, Input, Markdown, Metrics, Model, Output
 # CI compiles each pipeline version against the image it just built.
 TRAINING_IMAGE = os.environ.get("TRAINING_IMAGE", "fraudstream-ml:dev")
 
-# The training workers run as their own pods and can't read pipeline artifacts, so object
-# storage is where they meet the pipeline.
+# Training workers share pipeline data through object storage.
 HANDOFF_BUCKET = "fraudstream"
 HANDOFF_PREFIX = "pipeline-runs"
 
@@ -42,8 +41,7 @@ def retrieve(
     from typing import NamedTuple
 
     result = load_training_frame(feast_repo, start_date, end_date)
-    # pandas writes timestamps in nanoseconds, which Spark cannot read back.
-    # Microseconds are far finer than payment times need.
+    # Use microseconds for Spark-compatible timestamps.
     result.to_parquet(frame.path, coerce_timestamps="us", allow_truncated_timestamps=True)
 
     coverage.log_metric("rows", float(len(result)))
@@ -51,8 +49,7 @@ def retrieve(
     for view, share in coverage_report(result).items():
         coverage.log_metric(f"coverage_{view}", float(share))
 
-    # Feast leaves its Spark session running, already pointed at the lakehouse.
-    # Reusing it saves starting a second one just to write the table.
+    # Reuse Feast’s Spark session to write the table.
     spark = SparkSession.getActiveSession()
     if spark is None:
         raise RuntimeError("no Spark session after retrieval, so the data cannot be versioned")

@@ -1,4 +1,4 @@
-# Used instead of .dockerignore when building Dockerfile: send only what the image copies.
+# Used instead of .dockerignore when building Dockerfile to send only what the image copies.
 *
 !pyproject.toml
 !uv.lock

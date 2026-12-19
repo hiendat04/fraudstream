@@ -189,8 +189,7 @@ device_ring_features = FeatureView(
 )
 
 
-# Feast can't write to Iceberg, so the stream-push job appends these landing tables with
-# Spark. Feast only reads them, for historical retrieval.
+# Spark appends landing tables; Feast reads them for historical retrieval.
 customer_features_5m_push = PushSource(
     name="customer_features_5m_push",
     batch_source=SparkSource(

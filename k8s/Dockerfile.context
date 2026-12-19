@@ -1,9 +1,4 @@
-# The context API. Carries Feast for online reads, the pinned embedding model
-# so questions are embedded exactly as the RAG pipeline embeds documents, and
-# the Memgraph driver for who shares a device.
-#
-# Build from the repository root:
-#   docker build -f k8s/Dockerfile.context -t fraudstream-context:v1 .
+# Context API with Feast, the RAG embedding model and Memgraph.
 FROM python:3.12-slim
 
 RUN pip install --no-cache-dir \

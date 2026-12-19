@@ -14,8 +14,7 @@ from xgboost.tracker import RabitTracker
 
 from fraudstream_ml.train import BASE_PARAMS, scale_pos_weight
 
-# The native API spells a few settings differently and silently ignores names it doesn't
-# know, so an untranslated setting would train with its default.
+# Translate parameter names for the native XGBoost API.
 SKLEARN_TO_NATIVE = {"learning_rate": "eta", "random_state": "seed"}
 
 # These are arguments to xgboost.train itself, not model parameters.

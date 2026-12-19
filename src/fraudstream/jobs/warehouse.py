@@ -11,7 +11,7 @@ from typing import Any, Sequence
 DEFAULT_WAREHOUSE_URI = "s3a://fraudstream/warehouse"
 DEFAULT_MINIO_ENDPOINT = "http://localhost:19000"
 DEFAULT_LAKEFS_ENDPOINT = "http://localhost:18000"
-# The raw zone's lakeFS repository. Its S3 gateway serves it as a bucket whose first folder is the branch.
+# The lakeFS S3 gateway uses the repo as bucket and branch as prefix.
 LAKEFS_BUCKET = "fraudstream-raw"
 
 DEFAULT_POSTGRES_HOST = "localhost"
@@ -309,7 +309,7 @@ def truncate_tables_cascade(spark: Any, tables: Sequence[str], postgres: Postgre
 
     quoted_tables = ", ".join('"' + table.replace(".", '"."') + '"' for table in tables)
     jvm = spark.sparkContext._jvm
-    # DriverManager can't see a driver Spark loaded at run time, so connect through the driver itself.
+    # Use the JDBC driver directly because Spark loads it dynamically.
     driver_class = jvm.java.lang.Class.forName(
         "org.postgresql.Driver", True, jvm.Thread.currentThread().getContextClassLoader()
     )

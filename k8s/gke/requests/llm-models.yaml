@@ -1,5 +1,4 @@
-# GKE's CPU requests for the model servers (llm/install.sh). They reserve 500m and 1
-# on kind; they still use up to their limit when they answer.
+# Lower reserved CPU for model servers while retaining their limits.
 ---
 apiVersion: apps/v1
 kind: Deployment
